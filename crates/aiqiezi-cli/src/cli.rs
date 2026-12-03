@@ -57,6 +57,19 @@ pub enum Command {
     },
     /// Request server-info from the backend
     ServerInfo,
+    /// Test connectivity to the configured backend
+    #[command(name = "backendping", visible_alias = "backend-ping")]
+    BackendPing {
+        /// Maximum seconds to wait for each ping
+        #[arg(long, default_value_t = 10)]
+        timeout: u64,
+        /// Stop after this many pings (0 means ping forever)
+        #[arg(short = 'c', long, default_value_t = 0)]
+        count: u64,
+        /// Seconds between pings
+        #[arg(short = 'i', long, default_value_t = 1.0)]
+        interval: f64,
+    },
 }
 
 #[cfg(test)]
@@ -104,5 +117,41 @@ mod tests {
     fn parses_start_without_endpoint_id() {
         let cli = Cli::try_parse_from(["aiqiezi", "start"]).unwrap();
         assert!(matches!(cli.command, Command::Start { endpoint_id: None }));
+    }
+
+    #[test]
+    fn parses_backendping_defaults() {
+        let cli = Cli::try_parse_from(["aiqiezi", "backendping"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::BackendPing {
+                timeout: 10,
+                count: 0,
+                interval: 1.0,
+            }
+        ));
+    }
+
+    #[test]
+    fn parses_backendping_alias_and_options() {
+        let cli = Cli::try_parse_from([
+            "aiqiezi",
+            "backend-ping",
+            "--timeout",
+            "5",
+            "--count",
+            "3",
+            "--interval",
+            "0.5",
+        ])
+        .unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::BackendPing {
+                timeout: 5,
+                count: 3,
+                interval: 0.5,
+            }
+        ));
     }
 }

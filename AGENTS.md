@@ -78,6 +78,49 @@ aiqiezi-cli/
 └── AGENTS.md
 ```
 
+### Command organization
+
+Keep one command per file in both layers:
+
+```text
+crates/aiqiezi-cli/src/
+├── cli_commands/                  # local CLI commands
+│   ├── mod.rs                 # declarations + dispatch only
+│   ├── start.rs
+│   ├── stop.rs
+│   ├── status.rs
+│   ├── reconnect.rs
+│   ├── whoami.rs
+│   ├── set_server.rs
+│   ├── login.rs
+│   ├── change_password.rs
+│   ├── server_info.rs
+│   └── backend_ping.rs
+├── daemon/
+│   ├── mod.rs                 # AppState, endpoint lifecycle
+│   └── backend.rs             # shared backend_request helper
+└── local_control/
+    ├── mod.rs                 # local socket server and framing
+    └── commands/              # local daemon handlers
+        ├── mod.rs             # declarations + dispatch only
+        ├── status.rs
+        ├── set_server.rs
+        ├── shutdown.rs
+        ├── login.rs
+        ├── change_password.rs
+        ├── server_info.rs
+        ├── backend_ping.rs
+        └── reconnect.rs
+```
+
+- Each command file owns one public `run` or `handle` entry point.
+- `mod.rs` files do not contain command logic.
+- `main.rs` only parses, configures, builds the runtime, and calls dispatch.
+- Tests live beside the command they exercise.
+- `daemon/backend.rs` is a shared backend transport helper, not a command.
+- The local daemon command names are wire protocol names, including
+  `backendping`; do not rename them without a protocol change.
+
 ## Shared client library
 
 `aiqiezi-client` owns:

@@ -36,7 +36,7 @@ First CLI milestone implemented:
 - aiqiezi-server EndpointId stored in a config file;
 - server-only iroh firewall;
 - `start`, `stop`, `status`, `whoami`, `set-server`, `login`,
-  `change-password`, and `server-info`.
+  `change-password`, `server-info`, and `backendping`.
 
 The GUI is still deferred.
 
@@ -166,10 +166,16 @@ aiqiezi set-server <endpoint-id>
 aiqiezi login [--password-stdin]
 aiqiezi change-password [--password-stdin]
 aiqiezi server-info
+aiqiezi backendping [--timeout 10] [--count 0] [--interval 1]
 ```
 
 `--json` is a global flag. `whoami --json` prints a JSON object; socket
 commands already print the JSON response envelope.
+
+`backendping` measures the client daemon → server connection and ping round
+trip. It requires a configured server and a running client daemon. A finite
+`--count` exits nonzero when every attempt fails; `--count 0` pings until
+interrupted. Agents should use `--count 1 --json`.
 
 For AI agents, `login --password-stdin` reads one password line and
 `change-password --password-stdin` reads old password, new password, and

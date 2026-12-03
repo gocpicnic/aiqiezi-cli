@@ -142,10 +142,16 @@ aiqiezi set-server <endpoint-id>
 aiqiezi login [--password-stdin]
 aiqiezi change-password [--password-stdin]
 aiqiezi server-info
+aiqiezi backendping [--timeout 10] [--count 0] [--interval 1]
 ```
 
 `--json` is a global flag accepted by every command. Socket commands already
 print the JSON response envelope.
+
+`backendping` tests the client daemon → server connection. Use
+`--count 1 --json` for a single machine-readable result; the JSON envelope's
+`data` contains `server_id`, `connect_ms`, `latency_ms`, and `transport`.
+Without `--count`, it pings forever.
 
 ## JSON output
 
@@ -226,6 +232,12 @@ Request backend information after enrollment:
 
 ```bash
 aiqiezi server-info --json
+```
+
+Check backend connectivity once:
+
+```bash
+aiqiezi backendping --count 1 --json
 ```
 
 Change the aiqiezi-server EndpointId:

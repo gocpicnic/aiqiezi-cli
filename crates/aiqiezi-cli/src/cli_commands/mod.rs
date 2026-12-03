@@ -1,10 +1,11 @@
 /*
-  crates/aiqiezi-cli/src/commands/mod.rs
+  crates/aiqiezi-cli/src/cli_commands/mod.rs
   Copyright 2026 aiqiezi. All rights reserved.
   Use of this source code is governed by the AGPL-3.0
   license that can be found in the LICENSE file.
 */
 
+pub mod backend_ping;
 pub mod change_password;
 pub mod login;
 pub mod reconnect;
@@ -21,6 +22,29 @@ use aiqiezi_client::{local, ClientConfig};
 use aiqiezi_proto::{Request, Response, PROTOCOL_VERSION};
 use anyhow::Context;
 use serde_json::Value;
+
+use crate::cli::Command;
+
+pub async fn run(command: Command, config: ClientConfig, json: bool) -> anyhow::Result<()> {
+    match command {
+        Command::Start { endpoint_id } => start::run(config, endpoint_id).await,
+        Command::Stop => stop::run(&config).await,
+        Command::Status => status::run(&config).await,
+        Command::Reconnect => reconnect::run(&config).await,
+        Command::Whoami => whoami::run(&config, json),
+        Command::SetServer { endpoint_id } => set_server::run(&config, &endpoint_id, json).await,
+        Command::Login { password_stdin } => login::run(&config, password_stdin).await,
+        Command::ChangePassword { password_stdin } => {
+            change_password::run(&config, password_stdin).await
+        }
+        Command::ServerInfo => server_info::run(&config).await,
+        Command::BackendPing {
+            timeout,
+            count,
+            interval,
+        } => backend_ping::run(&config, timeout, count, interval, json).await,
+    }
+}
 
 pub fn read_secret_line(reader: &mut impl BufRead) -> anyhow::Result<String> {
     let mut line = String::new();

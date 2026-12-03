@@ -6,9 +6,9 @@
 */
 
 mod cli;
-mod commands;
+mod cli_commands;
 mod daemon;
-mod daemon_commands;
+mod local_control;
 mod lock;
 mod logging;
 mod shutdown;
@@ -19,7 +19,7 @@ use std::process::ExitCode;
 use aiqiezi_client::ClientConfig;
 use clap::Parser;
 
-use crate::cli::{Cli, Command};
+use crate::cli::Cli;
 
 fn main() -> ExitCode {
     match run() {
@@ -41,23 +41,5 @@ fn run() -> anyhow::Result<()> {
         .enable_all()
         .build()?;
 
-    runtime.block_on(async {
-        match cli.command {
-            Command::Start { endpoint_id } => commands::start::run(config, endpoint_id).await,
-            Command::Stop => commands::stop::run(&config).await,
-            Command::Status => commands::status::run(&config).await,
-            Command::Reconnect => commands::reconnect::run(&config).await,
-            Command::Whoami => commands::whoami::run(&config, json),
-            Command::SetServer { endpoint_id } => {
-                commands::set_server::run(&config, &endpoint_id, json).await
-            }
-            Command::Login { password_stdin } => {
-                commands::login::run(&config, password_stdin).await
-            }
-            Command::ChangePassword { password_stdin } => {
-                commands::change_password::run(&config, password_stdin).await
-            }
-            Command::ServerInfo => commands::server_info::run(&config).await,
-        }
-    })
+    runtime.block_on(cli_commands::run(cli.command, config, json))
 }
