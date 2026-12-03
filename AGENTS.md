@@ -147,7 +147,7 @@ crates/aiqiezi-cli/src/
 - protocol request/response types;
 - iroh-blobs client store and provider;
 - import path walking, content hashing, and server preflight;
-- iroh-blobs upload/download;
+- iroh-blobs serving and downloading;
 - pagination and cursor helpers;
 - typed errors shared by CLI and GUI.
 
@@ -289,15 +289,17 @@ error codes, and safety rules. Keep it in sync with CLI behavior.
 - Use cursor pagination for large result sets.
 - Keep media bytes on iroh-blobs; keep JSON messages small.
 - Never add an HTTP fallback without an explicit architecture decision.
-- The client is the iroh-blobs provider for imports. The server downloads the
-  blob from the client's EndpointId; the client does not push.
+- The client is an iroh-blobs provider for imports. The server downloads the
+  blob from all whitelisted clients; the importing client does not push.
 - Send one `import` request per file or folder. The client walks directories
   and sends folders before their files.
-- Import decisions are `skip`, `register`, `upload` (plus `create` for folders)
-  and `conflict`. Skip only when the path points to the same content hash.
-- Keep the local `TempTag` alive until the server responds to the import.
-- Do not create local VFS or metadata state before the server confirms the
-  import.
+- Import is asynchronous. The client submits the hash and metadata and returns
+  when PostgreSQL accepts the request; it does not wait for the blob transfer.
+- Import decisions are `queued`, `register`, `skip` (plus `create` for
+  folders), and `conflict`. `queued` means the server will download later.
+- Protect queued blobs with a persistent `import/<hash>` tag. Remove the tag
+  when the server reports `skip` or `register`; keep it while queued.
+- Do not create client-side VFS or metadata state. The server owns metadata.
 
 ## Data rules
 
@@ -307,7 +309,8 @@ error codes, and safety rules. Keep it in sync with CLI behavior.
 - Large media must stream; do not load entire files into memory.
 - Temporary files must be cleaned up on failure.
 - The client blob store lives under the client data directory and uses
-  `ImportMode::TryReference` for imports.
+  `ImportMode::TryReference` for imports. Keep the source file unchanged and
+  the daemon running until the server finishes the queued download.
 - Import paths must be canonicalized before being sent to the daemon.
 - Reject non-UTF-8 path components instead of silently lossy-converting them.
 
@@ -463,8 +466,10 @@ For Markdown use an HTML comment with the same content.
 - Test password redaction and authentication error mapping.
 - Test error-to-exit-code mapping.
 - Test machine-readable output schemas.
-- Test import path derivation, file/directory walking, and skip/register/
-  conflict output.
+- Test import path derivation, file/directory walking, and queued/register/
+  skip/conflict output.
+- Test that queued blobs keep their persistent `import/<hash>` tag and that
+  completed imports release it.
 - Test that re-importing the same tree is idempotent.
 - Keep `SKILL.md` examples aligned with tests.
 - Integration tests must not require production data or secrets.

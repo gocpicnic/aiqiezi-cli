@@ -182,19 +182,28 @@ directory: /<directory-name>/...
 ```
 
 `--remote-path` overrides the destination. `--check` reports the decision
-without uploading or writing metadata. `--json` prints the import summary.
+without queueing content or writing metadata. `--json` prints the import
+summary.
+
+Import is asynchronous. The client hashes the file locally, protects it with a
+persistent `import/<hash>` tag, sends the hash and metadata to the server, and
+returns as soon as PostgreSQL accepts the request. A server-side background
+download manager pulls the bytes from whitelisted clients, including this one.
+Keep the client daemon running and the source file unchanged until the server
+finishes the download.
 
 Import actions:
 
 ```text
-import     content was transferred and registered
+queued     content was queued for background download
 register   content already existed; only the path was added
 skip       the path already exists with the same content
 conflict   the path exists with different content
 ```
 
-Directories are walked in pre-order; folders are created before their files.
-Re-running the same import is safe and produces mostly `skip` results.
+Directories are walked in pre-order; folders are created before their files
+are queued. Re-running the same import is safe and produces mostly `skip`
+results once the server has downloaded the content.
 
 `--json` is a global flag. `whoami --json` prints a JSON object; socket
 commands already print the JSON response envelope.
@@ -321,7 +330,7 @@ make version
 - `--version` prints both:
 
 ```text
-aiqiezi 0.2.0 (build 20261203060533)
+aiqiezi 0.3.0 (build 20261203060533)
 ```
 
 - The JSON `version` field is the semantic version, and `build_date` is a

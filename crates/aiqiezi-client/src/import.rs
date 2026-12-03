@@ -17,13 +17,15 @@ use iroh::{Endpoint, EndpointId};
 use iroh_blobs::api::blobs::{AddPathOptions, BlobStatus};
 use iroh_blobs::api::proto::ImportMode;
 use iroh_blobs::store::fs::FsStore;
-use iroh_blobs::BlobFormat;
+use iroh_blobs::{BlobFormat, Hash, HashAndFormat};
 use serde::{Deserialize, Serialize};
+use tracing::warn;
 use walkdir::WalkDir;
 
 use crate::backend;
 
-pub const IMPORT_TIMEOUT: Duration = Duration::from_secs(24 * 60 * 60);
+const IMPORT_TAG_PREFIX: &str = "import/";
+pub const IMPORT_TIMEOUT: Duration = Duration::from_secs(120);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ImportEntry {
@@ -72,7 +74,7 @@ impl ImportEntry {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ImportCounts {
-    pub uploaded: usize,
+    pub queued: usize,
     pub registered: usize,
     pub skipped: usize,
     pub folders_created: usize,
@@ -102,7 +104,7 @@ impl ImportSummary {
 
     fn push(&mut self, entry: ImportEntry) {
         match entry.action {
-            Some(ImportAction::Upload) => self.counts.uploaded += 1,
+            Some(ImportAction::Queued | ImportAction::Upload) => self.counts.queued += 1,
             Some(ImportAction::Register) => self.counts.registered += 1,
             Some(ImportAction::Skip) => self.counts.skipped += 1,
             Some(ImportAction::Create) => self.counts.folders_created += 1,
@@ -259,16 +261,24 @@ async fn import_file_inner(
         })
         .await
         .with_context(|| format!("import local file {}", local_path.display()))?;
+    let hash = tag.hash;
 
     let size = match store
         .blobs()
-        .status(tag.hash)
+        .status(hash)
         .await
         .context("check imported blob status")?
     {
         BlobStatus::Complete { size } => size,
         _ => bail!("imported blob is incomplete"),
     };
+
+    // Protect the blob before submitting the import. The server downloads from
+    // this client in the background, so the blob must survive until the server
+    // reports that it no longer needs the file.
+    if !check {
+        protect_import_tag(store, hash).await?;
+    }
 
     let metadata = std::fs::metadata(local_path).ok();
     let source_created_at_ms = metadata
@@ -286,7 +296,7 @@ async fn import_file_inner(
     let params = ImportParams {
         kind: ImportKind::File,
         path: remote_path.to_string(),
-        content_hash: Some(tag.hash.to_hex()),
+        content_hash: Some(hash.to_hex()),
         size_bytes: Some(size),
         mime_type,
         source_created_at_ms,
@@ -295,8 +305,34 @@ async fn import_file_inner(
     };
 
     let result = request_import(endpoint, server_id, params).await;
+    if let Ok(result) = &result {
+        release_import_tag_if_unused(store, hash, result.action).await;
+    }
     drop(tag);
     result
+}
+
+async fn protect_import_tag(store: &FsStore, hash: Hash) -> anyhow::Result<()> {
+    store
+        .tags()
+        .set(import_tag(hash), HashAndFormat::raw(hash))
+        .await
+        .with_context(|| format!("protect imported blob {hash}"))?;
+    Ok(())
+}
+
+async fn release_import_tag_if_unused(store: &FsStore, hash: Hash, action: ImportAction) {
+    let release = matches!(action, ImportAction::Skip | ImportAction::Register);
+    if !release {
+        return;
+    }
+    if let Err(error) = store.tags().delete(import_tag(hash)).await {
+        warn!(%hash, "release import tag failed: {error}");
+    }
+}
+
+fn import_tag(hash: Hash) -> String {
+    format!("{IMPORT_TAG_PREFIX}{hash}")
 }
 
 async fn import_folder(
@@ -418,8 +454,37 @@ fn system_time_ms(time: SystemTime) -> Option<i64> {
 
 #[cfg(test)]
 mod tests {
-    use super::{directory_remote_root, file_remote_path, relative_remote_path};
+    use super::{
+        directory_remote_root, file_remote_path, import_tag, protect_import_tag,
+        relative_remote_path, release_import_tag_if_unused,
+    };
+    use aiqiezi_proto::ImportAction;
+    use iroh_blobs::store::fs::FsStore;
     use std::path::Path;
+
+    #[tokio::test]
+    async fn import_tag_keeps_queued_blobs_and_releases_finished_ones() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = FsStore::load(dir.path()).await.unwrap();
+        let temp = store.blobs().add_slice(b"hello").await.unwrap();
+        let hash = temp.hash;
+
+        protect_import_tag(&store, hash).await.unwrap();
+        assert!(store.tags().get(import_tag(hash)).await.unwrap().is_some());
+
+        release_import_tag_if_unused(&store, hash, ImportAction::Queued).await;
+        assert!(store.tags().get(import_tag(hash)).await.unwrap().is_some());
+
+        release_import_tag_if_unused(&store, hash, ImportAction::Conflict).await;
+        assert!(store.tags().get(import_tag(hash)).await.unwrap().is_some());
+
+        release_import_tag_if_unused(&store, hash, ImportAction::Skip).await;
+        assert!(store.tags().get(import_tag(hash)).await.unwrap().is_none());
+
+        protect_import_tag(&store, hash).await.unwrap();
+        release_import_tag_if_unused(&store, hash, ImportAction::Register).await;
+        assert!(store.tags().get(import_tag(hash)).await.unwrap().is_none());
+    }
 
     #[test]
     fn file_path_defaults_to_root() {

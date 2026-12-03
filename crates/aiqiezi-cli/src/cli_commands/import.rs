@@ -73,8 +73,8 @@ fn print_summary(summary: &ImportSummary) {
     let counts = &summary.counts;
     if summary.check {
         println!(
-            "summary: would upload {}, would register {}, skip {}, mkdir {}, conflicts {}, errors {}",
-            counts.uploaded,
+            "summary: would queue {}, would register {}, skip {}, mkdir {}, conflicts {}, errors {}",
+            counts.queued,
             counts.registered,
             counts.skipped,
             counts.folders_created,
@@ -83,21 +83,26 @@ fn print_summary(summary: &ImportSummary) {
         );
     } else {
         println!(
-            "summary: uploaded {}, registered {}, skipped {}, folders created {}, conflicts {}, errors {}",
-            counts.uploaded,
+            "summary: queued {}, registered {}, skipped {}, folders created {}, conflicts {}, errors {}",
+            counts.queued,
             counts.registered,
             counts.skipped,
             counts.folders_created,
             counts.conflicts,
             counts.errors
         );
+        if counts.queued > 0 {
+            println!(
+                "note: keep the aiqiezi daemon running until the server finishes downloading queued files"
+            );
+        }
     }
 }
 
 fn action_label(entry: &ImportEntry, check: bool) -> &'static str {
     match entry.action {
-        Some(ImportAction::Upload) if check => "upload?",
-        Some(ImportAction::Upload) => "import",
+        Some(ImportAction::Queued | ImportAction::Upload) if check => "queue?",
+        Some(ImportAction::Queued | ImportAction::Upload) => "queued",
         Some(ImportAction::Register) if check => "register?",
         Some(ImportAction::Register) => "register",
         Some(ImportAction::Skip) => "skip",
