@@ -6,17 +6,22 @@
 */
 
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use aiqiezi_client::config::create_private_dir;
 use aiqiezi_client::firewall::ClientHooks;
 use aiqiezi_client::{key, ClientConfig, EndpointId};
 use anyhow::Context;
 use iroh::endpoint::presets;
+use iroh::protocol::Router;
 use iroh::Endpoint;
+use iroh_blobs::store::fs::options::Options;
+use iroh_blobs::store::fs::FsStore;
+use iroh_blobs::store::GcConfig;
+use iroh_blobs::BlobsProtocol;
 use iroh_mdns_address_lookup::MdnsAddressLookup;
 use tokio::sync::RwLock;
-use tracing::info;
+use tracing::{info, warn};
 
 pub(crate) mod backend;
 
@@ -41,6 +46,7 @@ pub struct AppState {
     pub server_id: Arc<RwLock<Option<EndpointId>>>,
     pub started: Instant,
     pub shutdown: Shutdown,
+    pub blobs: FsStore,
 }
 
 pub async fn run(
@@ -75,6 +81,22 @@ pub async fn run(
         .context("bind client endpoint")?;
     info!("client endpoint id: {client_id}");
 
+    let blobs_dir = config.blobs_dir();
+    create_private_dir(&blobs_dir)?;
+    let mut blobs_options = Options::new(&blobs_dir);
+    blobs_options.gc = Some(GcConfig {
+        interval: Duration::from_secs(3600),
+        add_protected: None,
+    });
+    let blobs = FsStore::load_with_opts(blobs_dir.join("blobs.db"), blobs_options)
+        .await
+        .context("load client blob store")?;
+    let blobs_protocol = BlobsProtocol::new(&blobs, None);
+    let router = Router::builder(endpoint.clone())
+        .accept(iroh_blobs::ALPN, blobs_protocol)
+        .spawn();
+    info!(blobs_dir = %blobs_dir.display(), "client blob store loaded");
+
     let shutdown = Shutdown::new();
     let state = Arc::new(AppState {
         config,
@@ -83,6 +105,7 @@ pub async fn run(
         server_id,
         started: Instant::now(),
         shutdown: shutdown.clone(),
+        blobs,
     });
 
     let signal_task = tokio::spawn(wait_for_signal(shutdown.clone()));
@@ -90,6 +113,9 @@ pub async fn run(
 
     shutdown.trigger();
     signal_task.abort();
+    if let Err(error) = router.shutdown().await {
+        warn!("client router shutdown failed: {error}");
+    }
     endpoint.close().await;
     info!("client daemon stopped");
     drop(lock);

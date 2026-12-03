@@ -36,7 +36,7 @@ First CLI milestone implemented:
 - aiqiezi-server EndpointId stored in a config file;
 - server-only iroh firewall;
 - `start`, `stop`, `status`, `whoami`, `set-server`, `login`,
-  `change-password`, `server-info`, and `backendping`.
+  `change-password`, `server-info`, `backendping`, and `import`.
 
 The GUI is still deferred.
 
@@ -167,7 +167,34 @@ aiqiezi login [--password-stdin]
 aiqiezi change-password [--password-stdin]
 aiqiezi server-info
 aiqiezi backendping [--timeout 10] [--count 0] [--interval 1]
+aiqiezi import <path> [--remote-path <vfs-path>] [--check] [--json]
 ```
+
+`import` accepts a local file or directory. It hashes each file with
+`ImportMode::TryReference`, asks the server whether the content and VFS path
+already exist, and transfers bytes only when needed.
+
+Default remote paths:
+
+```text
+file:      /<filename>
+directory: /<directory-name>/...
+```
+
+`--remote-path` overrides the destination. `--check` reports the decision
+without uploading or writing metadata. `--json` prints the import summary.
+
+Import actions:
+
+```text
+import     content was transferred and registered
+register   content already existed; only the path was added
+skip       the path already exists with the same content
+conflict   the path exists with different content
+```
+
+Directories are walked in pre-order; folders are created before their files.
+Re-running the same import is safe and produces mostly `skip` results.
 
 `--json` is a global flag. `whoami --json` prints a JSON object; socket
 commands already print the JSON response envelope.
@@ -181,7 +208,7 @@ For AI agents, `login --password-stdin` reads one password line and
 `change-password --password-stdin` reads old password, new password, and
 confirmation, one per line. See [SKILL.md](crates/aiqiezi-cli/SKILL.md).
 
-Future commands will add folders, assets, search, upload, and download.
+Future commands will add folders, search, download, and asset reads.
 
 ## Configuration
 
@@ -250,6 +277,11 @@ flag.
 `login --password-stdin` reads one line. `change-password --password-stdin`
 reads three lines: old password, new password, and confirmation.
 
+`import --json` returns the local command response envelope. Its `data` field
+contains `root`, `check`, `ok`, `entries`, and `counts`. Each entry has `path`,
+`action`, `executed`, `transferred`, optional IDs, and an optional message. The
+command exits nonzero when any entry is a conflict or error.
+
 Rules:
 
 - stdout contains data only;
@@ -289,7 +321,7 @@ make version
 - `--version` prints both:
 
 ```text
-aiqiezi 0.1.2 (build 20261203024116)
+aiqiezi 0.2.0 (build 20261203060533)
 ```
 
 - The JSON `version` field is the semantic version, and `build_date` is a

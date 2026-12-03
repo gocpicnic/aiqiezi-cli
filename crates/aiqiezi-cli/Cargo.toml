@@ -1,6 +1,6 @@
 [package]
 name = "aiqiezi-cli"
-version = "0.1.2"
+version = "0.2.0"
 edition = "2021"
 license = "AGPL-3.0"
 description = "Agent-ready command-line client for aiqiezi-server"
@@ -8,10 +8,11 @@ repository = "https://github.com/gocpicnic/aiqiezi-cli"
 
 [dependencies]
 aiqiezi-client = { path = "../aiqiezi-client" }
-aiqiezi-proto = { git = "https://github.com/gocpicnic/aiqiezi-server", rev = "4640cdda083f8ddc12010763050a461b3360c093" }
+aiqiezi-proto = { git = "https://github.com/gocpicnic/aiqiezi-server", rev = "bbd85d1bcf9373f37380c0dd7be2952a612480f3" }
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 iroh = "1.0"
+iroh-blobs = { version = "0.103", features = ["fs-store"] }
 iroh-mdns-address-lookup = "0.4"
 rpassword = "7"
 serde_json = "1"

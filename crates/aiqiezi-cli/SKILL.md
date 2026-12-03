@@ -143,10 +143,19 @@ aiqiezi login [--password-stdin]
 aiqiezi change-password [--password-stdin]
 aiqiezi server-info
 aiqiezi backendping [--timeout 10] [--count 0] [--interval 1]
+aiqiezi import <path> [--remote-path <vfs-path>] [--check] [--json]
 ```
 
 `--json` is a global flag accepted by every command. Socket commands already
 print the JSON response envelope.
+
+`import` accepts a file or directory. It hashes files locally, asks the server
+whether the content and path already exist, and only transfers missing bytes.
+`--check` previews the decision without uploading or writing metadata.
+
+Default remote paths are `/<filename>` for a file and `/<directory>/...` for a
+directory. `--remote-path` overrides the destination. Re-running an import is
+idempotent.
 
 `backendping` tests the client daemon → server connection. Use
 `--count 1 --json` for a single machine-readable result; the JSON envelope's
@@ -194,6 +203,17 @@ server_id      configured aiqiezi-server EndpointId, or null
 uptime_secs    daemon uptime
 version        CLI version and build date
 socket         local socket path
+```
+
+`aiqiezi import --json` returns data containing:
+
+```text
+root           remote VFS root that was imported
+check          true when --check was used
+ok             false when any entry is a conflict or error
+entries        per-entry path, action, executed, transferred, IDs, message
+counts         uploaded, registered, skipped, folders_created,
+               conflicts, errors
 ```
 
 ## Error codes
@@ -246,6 +266,25 @@ Change the aiqiezi-server EndpointId:
 aiqiezi set-server <server-endpoint-id> --json
 ```
 
+Import a file:
+
+```bash
+aiqiezi import ~/Pictures/IMG_0001.jpg
+aiqiezi import ~/Pictures/IMG_0001.jpg --check
+aiqiezi import ~/Pictures/IMG_0001.jpg --json
+```
+
+Import a directory:
+
+```bash
+aiqiezi import ~/Pictures/2024
+aiqiezi import ~/Pictures/2024 --remote-path /photos/2024
+```
+
+The import summary counts uploaded, registered, skipped, folder-created,
+conflict, and error entries. Exit code is nonzero when any entry is a conflict
+or error.
+
 ## Troubleshooting
 
 - `client daemon is not running`: start the daemon in the background and poll
@@ -265,8 +304,12 @@ aiqiezi set-server <server-endpoint-id> --json
 
 ## Current limitations
 
-Only these commands exist today. Folder, asset, search, upload, and download
-commands are future work; do not invent them.
+Only these commands exist today. Folder management, search, download, and asset
+read commands are future work; do not invent them.
 
 The daemon currently starts in the foreground; use the background examples
 above for agent use.
+
+The import command is synchronous and sequential. There is no persistent import
+queue or progress stream yet; a large directory blocks until the summary is
+ready.

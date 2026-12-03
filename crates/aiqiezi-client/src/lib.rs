@@ -10,6 +10,7 @@
 pub mod backend;
 pub mod config;
 pub mod firewall;
+pub mod import;
 pub mod key;
 pub mod local;
 

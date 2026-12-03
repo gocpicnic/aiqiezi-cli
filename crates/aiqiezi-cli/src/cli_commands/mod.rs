@@ -7,6 +7,7 @@
 
 pub mod backend_ping;
 pub mod change_password;
+pub mod import;
 pub mod login;
 pub mod reconnect;
 pub mod server_info;
@@ -43,6 +44,11 @@ pub async fn run(command: Command, config: ClientConfig, json: bool) -> anyhow::
             count,
             interval,
         } => backend_ping::run(&config, timeout, count, interval, json).await,
+        Command::Import {
+            path,
+            remote_path,
+            check,
+        } => import::run(&config, path, remote_path, check, json).await,
     }
 }
 

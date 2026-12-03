@@ -140,12 +140,23 @@ pub async fn request(
     command: &str,
     params: Value,
 ) -> anyhow::Result<Response> {
+    request_with_timeout(endpoint, server_id, alpn, command, params, REQUEST_TIMEOUT).await
+}
+
+pub async fn request_with_timeout(
+    endpoint: &Endpoint,
+    server_id: EndpointId,
+    alpn: &[u8],
+    command: &str,
+    params: Value,
+    timeout: Duration,
+) -> anyhow::Result<Response> {
     tokio::time::timeout(
-        REQUEST_TIMEOUT,
+        timeout,
         request_inner(endpoint, server_id, alpn, command, params),
     )
     .await
-    .context("backend request timed out")?
+    .with_context(|| format!("backend request timed out after {}s", timeout.as_secs()))?
 }
 
 /// Request a read-only resource, retrying once after notifying iroh about a

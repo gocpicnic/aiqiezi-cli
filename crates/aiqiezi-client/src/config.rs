@@ -95,6 +95,10 @@ impl ClientConfig {
             )
         })
     }
+
+    pub fn blobs_dir(&self) -> PathBuf {
+        self.data_dir.join("blobs")
+    }
 }
 
 pub fn create_private_dir(path: &Path) -> anyhow::Result<()> {

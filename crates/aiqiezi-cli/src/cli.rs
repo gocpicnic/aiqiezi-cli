@@ -5,6 +5,8 @@
   license that can be found in the LICENSE file.
 */
 
+use std::path::PathBuf;
+
 use clap::{Parser, Subcommand};
 
 #[derive(Debug, Parser)]
@@ -69,6 +71,17 @@ pub enum Command {
         /// Seconds between pings
         #[arg(short = 'i', long, default_value_t = 1.0)]
         interval: f64,
+    },
+    /// Import a local file or directory
+    Import {
+        /// Local file or directory path
+        path: PathBuf,
+        /// Destination VFS path (default: /<name>)
+        #[arg(long)]
+        remote_path: Option<String>,
+        /// Check the server without uploading or writing metadata
+        #[arg(long)]
+        check: bool,
     },
 }
 
@@ -152,6 +165,41 @@ mod tests {
                 count: 3,
                 interval: 0.5,
             }
+        ));
+    }
+
+    #[test]
+    fn parses_import_file_and_options() {
+        let cli = Cli::try_parse_from([
+            "aiqiezi",
+            "import",
+            "/tmp/2024",
+            "--remote-path",
+            "/photos/2024",
+            "--check",
+        ])
+        .unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Import {
+                path,
+                remote_path: Some(remote_path),
+                check: true,
+            } if path.as_path() == std::path::Path::new("/tmp/2024")
+                && remote_path == "/photos/2024"
+        ));
+    }
+
+    #[test]
+    fn parses_import_defaults() {
+        let cli = Cli::try_parse_from(["aiqiezi", "import", "photo.jpg"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Import {
+                path,
+                remote_path: None,
+                check: false,
+            } if path.as_path() == std::path::Path::new("photo.jpg")
         ));
     }
 }

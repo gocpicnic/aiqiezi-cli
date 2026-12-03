@@ -11,6 +11,7 @@ use crate::daemon::AppState;
 
 mod backend_ping;
 mod change_password;
+mod import;
 mod login;
 mod reconnect;
 mod server_info;
@@ -29,6 +30,7 @@ pub(crate) async fn execute(state: &AppState, request: Request) -> Response {
         "server-info" => server_info::handle(state, request_id).await,
         "backendping" => backend_ping::handle(state, request_id, &request.params).await,
         "reconnect" => reconnect::handle(state, request_id).await,
+        "import" => import::handle(state, request_id, &request.params).await,
         _ => Response::error(
             request_id,
             error_codes::UNKNOWN_COMMAND,
