@@ -37,17 +37,18 @@ pub async fn run(
     )
     .await?;
 
-    if let Some(error) = response.error {
+    if let Some(error) = response.error.clone() {
         anyhow::bail!("{}: {}", error.code, error.message);
     }
 
-    let data = response.data.context("import response has no data")?;
-    let summary: ImportSummary =
-        serde_json::from_value(data.clone()).context("parse import summary")?;
-
     if json {
-        println!("{}", serde_json::to_string_pretty(&data)?);
-    } else {
+        println!("{}", serde_json::to_string_pretty(&response)?);
+    }
+
+    let data = response.data.context("import response has no data")?;
+    let summary: ImportSummary = serde_json::from_value(data).context("parse import summary")?;
+
+    if !json {
         print_summary(&summary);
     }
 
