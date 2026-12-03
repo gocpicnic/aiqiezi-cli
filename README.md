@@ -282,6 +282,20 @@ make version
 `make build` copies the release binary to `dist/aiqiezi`
 (`dist/aiqiezi.exe` on Windows).
 
+## Versioning
+
+- `Cargo.toml` contains the manually controlled semantic version.
+- Every build receives a UTC build timestamp such as `20261203024116`.
+- `--version` prints both:
+
+```text
+aiqiezi 0.1.2 (build 20261203024116)
+```
+
+- The JSON `version` field is the semantic version, and `build_date` is a
+  separate field.
+- Release tags must match the Cargo version.
+
 Optional target builds:
 
 ```bash

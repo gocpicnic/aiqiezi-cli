@@ -5,4 +5,16 @@
   license that can be found in the LICENSE file.
 */
 
-pub const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), " (", env!("BUILD_DATE"), ")");
+/// Manual semantic version from `Cargo.toml`.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// UTC build timestamp supplied by the build tooling.
+pub const BUILD_DATE: &str = env!("BUILD_DATE");
+
+/// Human-readable version including the unique build timestamp.
+pub const DISPLAY_VERSION: &str = concat!(
+    env!("CARGO_PKG_VERSION"),
+    " (build ",
+    env!("BUILD_DATE"),
+    ")"
+);

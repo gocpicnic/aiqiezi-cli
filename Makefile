@@ -50,7 +50,8 @@ help:
 build:
 	$(BUILD_COMMAND)
 	mkdir -p "$(dir $(DIST_BIN))"
-	cp "$(SOURCE_BIN)" "$(DIST_BIN)"
+	cp "$(SOURCE_BIN)" "$(DIST_BIN).new"
+	mv -f "$(DIST_BIN).new" "$(DIST_BIN)"
 
 build-windows: check-xwin
 	$(MAKE) build TARGET=$(WINDOWS_TARGET)

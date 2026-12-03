@@ -121,6 +121,16 @@ crates/aiqiezi-cli/src/
 - The local daemon command names are wire protocol names, including
   `backendping`; do not rename them without a protocol change.
 
+## Versioning
+
+- `Cargo.toml` owns the manual semantic version. Bump it deliberately for a
+  release.
+- The build tooling supplies `BUILD_DATE` as UTC `YYYYMMDDHHMMSS`.
+- `--version` displays `<semantic version> (build <build date>)`.
+- JSON `version` is the semantic version; `build_date` is a separate field.
+- Do not put the build date into `Cargo.toml`.
+- Release tags (`vX.Y.Z`) must match the package version.
+
 ## Shared client library
 
 `aiqiezi-client` owns:

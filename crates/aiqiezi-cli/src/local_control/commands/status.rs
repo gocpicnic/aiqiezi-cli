@@ -19,6 +19,7 @@ pub(super) async fn handle(state: &AppState, request_id: Option<String>) -> Resp
             "server_id": server_id.map(|endpoint_id| endpoint_id.to_string()),
             "uptime_secs": state.started.elapsed().as_secs(),
             "version": crate::version::VERSION,
+            "build_date": crate::version::BUILD_DATE,
             "socket": state.config.socket_path.display().to_string(),
         }),
     )

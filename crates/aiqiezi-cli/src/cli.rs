@@ -10,7 +10,7 @@ use clap::{Parser, Subcommand};
 #[derive(Debug, Parser)]
 #[command(
     name = "aiqiezi",
-    version = crate::version::VERSION,
+    version = crate::version::DISPLAY_VERSION,
     about = "aiqiezi photo and video archive client"
 )]
 pub struct Cli {
