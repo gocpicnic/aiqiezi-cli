@@ -143,7 +143,8 @@ aiqiezi login [--password-stdin]
 aiqiezi change-password [--password-stdin]
 aiqiezi server-info
 aiqiezi backendping [--timeout 10] [--count 0] [--interval 1]
-aiqiezi import <path> [--remote-path <vfs-path>] [--check] [--json]
+aiqiezi import <path> [--remote-path <vfs-path>] [--check]
+             [--on-conflict error|skip|rename] [--human|--plain] [--json]
 aiqiezi media-status [--deep] [--human] [--strict]
 aiqiezi vfs-ls [path] [--limit 200] [--cursor NAME] [--human]
 aiqiezi vfs-tree [path] [--depth 3] [--dirs-only] [--max-nodes 5000] [--human] [--ascii]
@@ -164,6 +165,14 @@ or writing metadata.
 Default remote paths are `/<filename>` for a file and `/<directory>/...` for a
 directory. `--remote-path` overrides the destination. Re-running an import is
 idempotent.
+
+`--on-conflict rename` keeps the existing path and imports different content at
+a free sibling name such as `/Pictures/a (1).jpg`. The default policy is
+`error`; `skip` keeps the existing path and skips the new content.
+
+Import entries include the full BLAKE3 `content_hash`. Conflicts include
+`existing_content_hash`; renamed entries include `renamed_from`. Use `--plain`
+for tab-separated rows and `--json` for the response envelope.
 
 `backendping` tests the client daemon → server connection. Use
 `--count 1 --json` for a single machine-readable result; the JSON envelope's
@@ -230,7 +239,8 @@ socket         local socket path
 root           remote VFS root that was imported
 check          true when --check was used
 ok             false when any entry is a conflict or error
-entries        per-entry path, action, executed, transferred, IDs, message
+entries        per-entry path, action, executed, transferred, IDs, hashes,
+               renamed_from, size, message
 counts         queued, registered, skipped, folders_created,
                conflicts, errors
 ```

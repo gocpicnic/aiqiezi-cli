@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use aiqiezi_client::import;
-use aiqiezi_proto::{error_codes, Response};
+use aiqiezi_proto::{error_codes, ConflictPolicy, Response};
 use serde_json::Value;
 
 use crate::daemon::AppState;
@@ -33,6 +33,18 @@ pub(super) async fn handle(
         .get("check")
         .and_then(Value::as_bool)
         .unwrap_or(false);
+    let conflict_policy = match params.get("conflict_policy").and_then(Value::as_str) {
+        Some("skip") => ConflictPolicy::Skip,
+        Some("rename") => ConflictPolicy::Rename,
+        Some("error") | None => ConflictPolicy::Error,
+        Some(other) => {
+            return Response::error(
+                request_id,
+                error_codes::INVALID_REQUEST,
+                format!("unknown conflict policy: {other}"),
+            );
+        }
+    };
 
     let server_id = *state.server_id.read().await;
     let Some(server_id) = server_id else {
@@ -50,6 +62,7 @@ pub(super) async fn handle(
         Path::new(path),
         remote_path,
         check,
+        conflict_policy,
     )
     .await
     {

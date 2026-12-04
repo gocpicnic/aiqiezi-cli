@@ -168,7 +168,8 @@ aiqiezi login [--password-stdin]
 aiqiezi change-password [--password-stdin]
 aiqiezi server-info
 aiqiezi backendping [--timeout 10] [--count 0] [--interval 1]
-aiqiezi import <path> [--remote-path <vfs-path>] [--check] [--json]
+aiqiezi import <path> [--remote-path <vfs-path>] [--check]
+             [--on-conflict error|skip|rename] [--human|--plain] [--json]
 aiqiezi media-status [--deep] [--human] [--strict]
 aiqiezi vfs-ls [path] [--limit 200] [--cursor NAME] [--human]
 aiqiezi vfs-tree [path] [--depth 3] [--dirs-only] [--max-nodes 5000] [--human] [--ascii]
@@ -189,7 +190,18 @@ directory: /<directory-name>/...
 
 `--remote-path` overrides the destination. `--check` reports the decision
 without queueing content or writing metadata. `--json` prints the import
-summary.
+summary envelope. `--human` prints an entry table; `--plain` prints tab-separated
+entries for shell pipelines. Without either flag, import uses human output on a
+terminal and plain output when stdout is piped.
+
+`--on-conflict` controls a path whose content differs:
+
+```text
+error    keep the existing path and report conflict (default)
+skip     keep the existing path and report skip
+rename   keep the existing path and import the new content as a free sibling
+         such as /Pictures/a (1).jpg
+```
 
 Import is asynchronous. The client hashes the file locally, protects it with a
 persistent `import/<hash>` tag, sends the hash and metadata to the server, and
@@ -206,6 +218,10 @@ register   content already existed; only the path was added
 skip       the path already exists with the same content
 conflict   the path exists with different content
 ```
+
+Import entries include the full BLAKE3 content hash. Conflicts also include the
+existing hash, and renamed entries include the original path. JSON entries carry
+`content_hash`, `existing_content_hash`, and `renamed_from` fields.
 
 Directories are walked in pre-order; folders are created before their files
 are queued. Re-running the same import is safe and produces mostly `skip`
@@ -363,7 +379,7 @@ make version
 - `--version` prints both:
 
 ```text
-aiqiezi 0.5.0 (build 20261204042511)
+aiqiezi 0.6.0 (build 20261204060636)
 ```
 
 - The JSON `version` field is the semantic version, and `build_date` is a

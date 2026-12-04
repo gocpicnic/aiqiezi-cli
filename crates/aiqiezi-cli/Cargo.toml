@@ -1,6 +1,6 @@
 [package]
 name = "aiqiezi-cli"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2021"
 license = "AGPL-3.0"
 description = "Agent-ready command-line client for aiqiezi-server"
@@ -8,7 +8,7 @@ repository = "https://github.com/gocpicnic/aiqiezi-cli"
 
 [dependencies]
 aiqiezi-client = { path = "../aiqiezi-client" }
-aiqiezi-proto = { git = "https://github.com/gocpicnic/aiqiezi-server", rev = "383c483813eb697e91929429257957fd6ecf2d68" }
+aiqiezi-proto = { git = "https://github.com/gocpicnic/aiqiezi-server", rev = "b0a04d7933cc3871c95ffd33007b7873a1fb5c40" }
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 iroh = "1.0"

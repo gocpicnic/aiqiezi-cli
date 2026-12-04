@@ -63,7 +63,7 @@ dependencies = [
 
 [[package]]
 name = "aiqiezi-cli"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "aiqiezi-client",
  "aiqiezi-proto",
@@ -84,7 +84,7 @@ dependencies = [
 
 [[package]]
 name = "aiqiezi-client"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "aiqiezi-proto",
  "anyhow",
@@ -104,7 +104,7 @@ dependencies = [
 [[package]]
 name = "aiqiezi-proto"
 version = "0.1.0"
-source = "git+https://github.com/gocpicnic/aiqiezi-server?rev=383c483813eb697e91929429257957fd6ecf2d68#383c483813eb697e91929429257957fd6ecf2d68"
+source = "git+https://github.com/gocpicnic/aiqiezi-server?rev=b0a04d7933cc3871c95ffd33007b7873a1fb5c40#b0a04d7933cc3871c95ffd33007b7873a1fb5c40"
 dependencies = [
  "serde",
  "serde_json",

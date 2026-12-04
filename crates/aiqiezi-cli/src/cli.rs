@@ -7,7 +7,7 @@
 
 use std::path::PathBuf;
 
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -22,6 +22,14 @@ pub struct Cli {
 
     #[command(subcommand)]
     pub command: Command,
+}
+
+#[derive(Debug, Clone, Copy, Default, ValueEnum)]
+pub enum ImportConflictPolicy {
+    #[default]
+    Error,
+    Skip,
+    Rename,
 }
 
 #[derive(Debug, Subcommand)]
@@ -82,6 +90,15 @@ pub enum Command {
         /// Check the server without uploading or writing metadata
         #[arg(long)]
         check: bool,
+        /// What to do when a path already contains different content
+        #[arg(long, value_enum, default_value_t)]
+        on_conflict: ImportConflictPolicy,
+        /// Print a human-readable entry table
+        #[arg(long)]
+        human: bool,
+        /// Print tab-separated entries for shell pipelines
+        #[arg(long, conflicts_with = "human")]
+        plain: bool,
     },
     /// Show detailed server media and storage status
     #[command(name = "media-status")]
@@ -150,7 +167,7 @@ pub enum Command {
 
 #[cfg(test)]
 mod tests {
-    use super::{Cli, Command};
+    use super::{Cli, Command, ImportConflictPolicy};
     use clap::Parser;
 
     #[test]
@@ -310,6 +327,7 @@ mod tests {
                 path,
                 remote_path: Some(remote_path),
                 check: true,
+                ..
             } if path.as_path() == std::path::Path::new("/tmp/2024")
                 && remote_path == "/photos/2024"
         ));
@@ -324,7 +342,36 @@ mod tests {
                 path,
                 remote_path: None,
                 check: false,
+                on_conflict: ImportConflictPolicy::Error,
+                human: false,
+                plain: false,
             } if path.as_path() == std::path::Path::new("photo.jpg")
         ));
+    }
+
+    #[test]
+    fn parses_import_conflict_policy_and_output_modes() {
+        let cli = Cli::try_parse_from([
+            "aiqiezi",
+            "import",
+            "photo.jpg",
+            "--on-conflict",
+            "rename",
+            "--human",
+        ])
+        .unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Import {
+                on_conflict: ImportConflictPolicy::Rename,
+                human: true,
+                plain: false,
+                ..
+            }
+        ));
+
+        assert!(
+            Cli::try_parse_from(["aiqiezi", "import", "photo.jpg", "--human", "--plain"]).is_err()
+        );
     }
 }

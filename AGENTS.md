@@ -297,6 +297,11 @@ error codes, and safety rules. Keep it in sync with CLI behavior.
   when PostgreSQL accepts the request; it does not wait for the blob transfer.
 - Import decisions are `queued`, `register`, `skip` (plus `create` for
   folders), and `conflict`. `queued` means the server will download later.
+- File conflicts support `error`, `skip`, and `rename` policies. Rename must
+  use the server-returned path and preserve the attempted and existing hashes.
+- Keep full `content_hash`, `existing_content_hash`, and `renamed_from` fields
+  in import entries, logs, plain output, and JSON. Human output may shorten
+  display hashes, but machine output must be complete.
 - Protect queued blobs with a persistent `import/<hash>` tag. Remove the tag
   when the server reports `skip` or `register`; keep it while queued.
 - Do not create client-side VFS or metadata state. The server owns metadata.
@@ -492,6 +497,8 @@ For Markdown use an HTML comment with the same content.
 - Test that re-importing the same tree is idempotent.
 - Test media-status and VFS command parsing, JSON passthrough, and human
   renderers, including `--strict` and ASCII/Unicode trees.
+- Test import conflict policies, hash fields, TSV plain output, TTY mode
+  selection, and renamed paths.
 - Keep `SKILL.md` examples aligned with tests.
 - Integration tests must not require production data or secrets.
 

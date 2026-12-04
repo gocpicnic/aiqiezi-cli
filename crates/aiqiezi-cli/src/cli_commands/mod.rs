@@ -56,7 +56,22 @@ pub async fn run(command: Command, config: ClientConfig, json: bool) -> anyhow::
             path,
             remote_path,
             check,
-        } => import::run(&config, path, remote_path, check, json).await,
+            on_conflict,
+            human,
+            plain,
+        } => {
+            import::run(
+                &config,
+                path,
+                remote_path,
+                check,
+                on_conflict,
+                human,
+                plain,
+                json,
+            )
+            .await
+        }
         Command::MediaStatus {
             deep,
             human,

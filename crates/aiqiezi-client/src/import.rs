@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use aiqiezi_proto::{
-    ImportAction, ImportKind, ImportParams, ImportResult, ALPN_JSON, COMMAND_IMPORT,
+    ConflictPolicy, ImportAction, ImportKind, ImportParams, ImportResult, ALPN_JSON, COMMAND_IMPORT,
 };
 use anyhow::{bail, Context};
 use iroh::{Endpoint, EndpointId};
@@ -39,20 +39,33 @@ pub struct ImportEntry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vfs_node_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_hash: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub existing_content_hash: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub renamed_from: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size_bytes: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
 }
 
 impl ImportEntry {
-    fn from_result(result: ImportResult) -> Self {
+    fn from_result(result: ImportResult, original_path: &str) -> Self {
         Self {
-            path: result.path,
+            path: result.path.clone(),
             action: Some(result.action),
             executed: result.executed,
             transferred: result.transferred,
             asset_id: result.asset_id,
             vfs_node_id: result.vfs_node_id,
+            content_hash: result.content_hash,
+            existing_content_hash: result.existing_content_hash,
+            renamed_from: if result.path != original_path {
+                Some(original_path.to_string())
+            } else {
+                None
+            },
             size_bytes: result.size_bytes,
             message: result.message,
         }
@@ -66,6 +79,9 @@ impl ImportEntry {
             transferred: false,
             asset_id: None,
             vfs_node_id: None,
+            content_hash: None,
+            existing_content_hash: None,
+            renamed_from: None,
             size_bytes: None,
             message: Some(message.into()),
         }
@@ -132,6 +148,7 @@ pub async fn import_path(
     local_path: &Path,
     remote_path: Option<&str>,
     check: bool,
+    conflict_policy: ConflictPolicy,
 ) -> anyhow::Result<ImportSummary> {
     let absolute = std::fs::canonicalize(local_path)
         .with_context(|| format!("resolve local path {}", local_path.display()))?;
@@ -147,11 +164,31 @@ pub async fn import_path(
     if metadata.is_file() {
         let remote = file_remote_path(&absolute, remote_path)?;
         let mut summary = ImportSummary::new(remote.clone(), check);
-        summary.push(import_file(endpoint, server_id, store, &absolute, &remote, check).await);
+        summary.push(
+            import_file(
+                endpoint,
+                server_id,
+                store,
+                &absolute,
+                &remote,
+                check,
+                conflict_policy,
+            )
+            .await,
+        );
         log_summary(&summary);
         Ok(summary)
     } else if metadata.is_dir() {
-        import_directory(endpoint, server_id, store, &absolute, remote_path, check).await
+        import_directory(
+            endpoint,
+            server_id,
+            store,
+            &absolute,
+            remote_path,
+            check,
+            conflict_policy,
+        )
+        .await
     } else {
         bail!("{} is neither a file nor a directory", absolute.display());
     }
@@ -164,6 +201,7 @@ async fn import_directory(
     directory: &Path,
     remote_path: Option<&str>,
     check: bool,
+    conflict_policy: ConflictPolicy,
 ) -> anyhow::Result<ImportSummary> {
     let root = directory_remote_root(directory, remote_path)?;
     info!(
@@ -174,7 +212,7 @@ async fn import_directory(
     );
     let mut summary = ImportSummary::new(root.clone(), check);
 
-    let root_entry = import_folder(endpoint, server_id, &root, check).await;
+    let root_entry = import_folder(endpoint, server_id, &root, check, conflict_policy).await;
     let root_ok = matches!(
         root_entry.action,
         Some(ImportAction::Create | ImportAction::Skip)
@@ -224,7 +262,7 @@ async fn import_directory(
 
         let file_type = entry.file_type();
         if file_type.is_dir() {
-            let result = import_folder(endpoint, server_id, &remote, check).await;
+            let result = import_folder(endpoint, server_id, &remote, check, conflict_policy).await;
             if matches!(
                 result.action,
                 Some(ImportAction::Conflict | ImportAction::ParentMissing)
@@ -233,8 +271,18 @@ async fn import_directory(
             }
             summary.push(result);
         } else if file_type.is_file() {
-            summary
-                .push(import_file(endpoint, server_id, store, entry.path(), &remote, check).await);
+            summary.push(
+                import_file(
+                    endpoint,
+                    server_id,
+                    store,
+                    entry.path(),
+                    &remote,
+                    check,
+                    conflict_policy,
+                )
+                .await,
+            );
         } else {
             let entry =
                 ImportEntry::error(remote, "unsupported file type (symlinks are not followed)");
@@ -254,12 +302,22 @@ async fn import_file(
     local_path: &Path,
     remote_path: &str,
     check: bool,
+    conflict_policy: ConflictPolicy,
 ) -> ImportEntry {
-    let entry =
-        match import_file_inner(endpoint, server_id, store, local_path, remote_path, check).await {
-            Ok(result) => ImportEntry::from_result(result),
-            Err(error) => ImportEntry::error(remote_path, format!("{error:#}")),
-        };
+    let entry = match import_file_inner(
+        endpoint,
+        server_id,
+        store,
+        local_path,
+        remote_path,
+        check,
+        conflict_policy,
+    )
+    .await
+    {
+        Ok(result) => ImportEntry::from_result(result, remote_path),
+        Err(error) => ImportEntry::error(remote_path, format!("{error:#}")),
+    };
     log_entry(&entry, "file");
     entry
 }
@@ -271,6 +329,7 @@ async fn import_file_inner(
     local_path: &Path,
     remote_path: &str,
     check: bool,
+    conflict_policy: ConflictPolicy,
 ) -> anyhow::Result<ImportResult> {
     info!(
         path = %local_path.display(),
@@ -335,9 +394,19 @@ async fn import_file_inner(
         source_created_at_ms,
         source_modified_at_ms,
         check_only: check,
+        conflict_policy,
     };
 
     let result = request_import(endpoint, server_id, params).await;
+    let result = result.map(|mut result| {
+        if result.content_hash.is_none() {
+            result.content_hash = Some(hash.to_hex());
+        }
+        if result.size_bytes.is_none() {
+            result.size_bytes = Some(size);
+        }
+        result
+    });
     if let Ok(result) = &result {
         release_import_tag_if_unused(store, hash, result.action).await;
     }
@@ -373,6 +442,7 @@ async fn import_folder(
     server_id: EndpointId,
     remote_path: &str,
     check: bool,
+    conflict_policy: ConflictPolicy,
 ) -> ImportEntry {
     let params = ImportParams {
         kind: ImportKind::Folder,
@@ -383,10 +453,11 @@ async fn import_folder(
         source_created_at_ms: None,
         source_modified_at_ms: None,
         check_only: check,
+        conflict_policy,
     };
 
     let entry = match request_import(endpoint, server_id, params).await {
-        Ok(result) => ImportEntry::from_result(result),
+        Ok(result) => ImportEntry::from_result(result, remote_path),
         Err(error) => ImportEntry::error(remote_path, format!("{error:#}")),
     };
     log_entry(&entry, "folder");
@@ -401,6 +472,9 @@ fn log_entry(entry: &ImportEntry, kind: &str) {
             warn!(
                 kind,
                 path = %entry.path,
+                hash = ?entry.content_hash,
+                existing_hash = ?entry.existing_content_hash,
+                renamed_from = ?entry.renamed_from,
                 action,
                 size_bytes = ?entry.size_bytes,
                 detail,
@@ -411,6 +485,9 @@ fn log_entry(entry: &ImportEntry, kind: &str) {
             info!(
                 kind,
                 path = %entry.path,
+                hash = ?entry.content_hash,
+                existing_hash = ?entry.existing_content_hash,
+                renamed_from = ?entry.renamed_from,
                 action,
                 size_bytes = ?entry.size_bytes,
                 detail,
