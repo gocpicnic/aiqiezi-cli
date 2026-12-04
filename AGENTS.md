@@ -311,6 +311,9 @@ error codes, and safety rules. Keep it in sync with CLI behavior.
 - `vfs-ls`, `vfs-tree`, `vfs-stat`, and `vfs-count` are read-only JSON
   commands. Keep JSON as the canonical output and render `--human` locally
   without extra server requests.
+- Import progress uses the local-only `import-stream` command. Keep the old
+  `import` command for compatibility and fall back when a daemon does not
+  support streaming.
 - Do not add a remote `media-list`; detailed blob hash lists stay server-local.
 
 ## Logging rules

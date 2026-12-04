@@ -194,6 +194,11 @@ summary envelope. `--human` prints an entry table; `--plain` prints tab-separate
 entries for shell pipelines. Without either flag, import uses human output on a
 terminal and plain output when stdout is piped.
 
+In human and plain modes, each entry is printed as soon as the client daemon
+finishes it; you do not have to wait for the whole directory. This uses the
+local `import-stream` command and falls back to the older `import` command when
+the daemon does not support it. JSON mode prints only the final envelope.
+
 `--on-conflict` controls a path whose content differs:
 
 ```text
@@ -379,7 +384,7 @@ make version
 - `--version` prints both:
 
 ```text
-aiqiezi 0.6.0 (build 20261204060636)
+aiqiezi 0.7.0 (build 20261204062003)
 ```
 
 - The JSON `version` field is the semantic version, and `build_date` is a

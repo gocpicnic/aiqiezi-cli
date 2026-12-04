@@ -170,6 +170,10 @@ idempotent.
 a free sibling name such as `/Pictures/a (1).jpg`. The default policy is
 `error`; `skip` keeps the existing path and skips the new content.
 
+Human and plain modes print one entry as soon as it finishes, so a large
+directory import shows progress continuously. JSON mode prints only the final
+envelope.
+
 Import entries include the full BLAKE3 `content_hash`. Conflicts include
 `existing_content_hash`; renamed entries include `renamed_from`. Use `--plain`
 for tab-separated rows and `--json` for the response envelope.

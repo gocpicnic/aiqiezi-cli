@@ -19,6 +19,7 @@ use iroh_blobs::api::proto::ImportMode;
 use iroh_blobs::store::fs::FsStore;
 use iroh_blobs::{BlobFormat, Hash, HashAndFormat};
 use serde::{Deserialize, Serialize};
+use tokio::sync::mpsc::UnboundedSender;
 use tracing::{info, warn};
 use walkdir::WalkDir;
 
@@ -26,6 +27,70 @@ use crate::backend;
 
 const IMPORT_TAG_PREFIX: &str = "import/";
 pub const IMPORT_TIMEOUT: Duration = Duration::from_secs(120);
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "event", rename_all = "snake_case")]
+pub enum ImportProgressEvent {
+    Started {
+        root: String,
+        remote_root: String,
+        check: bool,
+    },
+    EntryStarted {
+        index: u64,
+        kind: String,
+        path: String,
+    },
+    EntryFinished {
+        index: u64,
+        kind: String,
+        entry: ImportEntry,
+    },
+}
+
+struct ImportProgress {
+    sender: Option<UnboundedSender<ImportProgressEvent>>,
+    index: u64,
+}
+
+impl ImportProgress {
+    fn new(sender: Option<UnboundedSender<ImportProgressEvent>>) -> Self {
+        Self { sender, index: 0 }
+    }
+
+    fn started(&self, root: &Path, remote_root: &str, check: bool) {
+        self.send(ImportProgressEvent::Started {
+            root: root.display().to_string(),
+            remote_root: remote_root.to_string(),
+            check,
+        });
+    }
+
+    fn entry_started(&mut self, path: &str, kind: &str) -> u64 {
+        self.index += 1;
+        let index = self.index;
+        self.send(ImportProgressEvent::EntryStarted {
+            index,
+            kind: kind.to_string(),
+            path: path.to_string(),
+        });
+        index
+    }
+
+    fn entry_finished(&self, index: u64, kind: &str, entry: &ImportEntry) {
+        self.send(ImportProgressEvent::EntryFinished {
+            index,
+            kind: kind.to_string(),
+            entry: entry.clone(),
+        });
+    }
+
+    fn send(&self, event: ImportProgressEvent) {
+        if let Some(sender) = &self.sender {
+            let _ = sender.send(event);
+        }
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ImportEntry {
@@ -150,10 +215,35 @@ pub async fn import_path(
     check: bool,
     conflict_policy: ConflictPolicy,
 ) -> anyhow::Result<ImportSummary> {
+    import_path_with_progress(
+        endpoint,
+        server_id,
+        store,
+        local_path,
+        remote_path,
+        check,
+        conflict_policy,
+        None,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn import_path_with_progress(
+    endpoint: &Endpoint,
+    server_id: EndpointId,
+    store: &FsStore,
+    local_path: &Path,
+    remote_path: Option<&str>,
+    check: bool,
+    conflict_policy: ConflictPolicy,
+    progress: Option<UnboundedSender<ImportProgressEvent>>,
+) -> anyhow::Result<ImportSummary> {
     let absolute = std::fs::canonicalize(local_path)
         .with_context(|| format!("resolve local path {}", local_path.display()))?;
     let metadata = std::fs::metadata(&absolute)
         .with_context(|| format!("read metadata for {}", absolute.display()))?;
+    let mut progress = ImportProgress::new(progress);
 
     info!(
         local = %absolute.display(),
@@ -163,19 +253,21 @@ pub async fn import_path(
 
     if metadata.is_file() {
         let remote = file_remote_path(&absolute, remote_path)?;
+        progress.started(&absolute, &remote, check);
         let mut summary = ImportSummary::new(remote.clone(), check);
-        summary.push(
-            import_file(
-                endpoint,
-                server_id,
-                store,
-                &absolute,
-                &remote,
-                check,
-                conflict_policy,
-            )
-            .await,
-        );
+        let index = progress.entry_started(&remote, "file");
+        let entry = import_file(
+            endpoint,
+            server_id,
+            store,
+            &absolute,
+            &remote,
+            check,
+            conflict_policy,
+        )
+        .await;
+        progress.entry_finished(index, "file", &entry);
+        summary.push(entry);
         log_summary(&summary);
         Ok(summary)
     } else if metadata.is_dir() {
@@ -187,6 +279,7 @@ pub async fn import_path(
             remote_path,
             check,
             conflict_policy,
+            &mut progress,
         )
         .await
     } else {
@@ -194,6 +287,7 @@ pub async fn import_path(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn import_directory(
     endpoint: &Endpoint,
     server_id: EndpointId,
@@ -202,6 +296,7 @@ async fn import_directory(
     remote_path: Option<&str>,
     check: bool,
     conflict_policy: ConflictPolicy,
+    progress: &mut ImportProgress,
 ) -> anyhow::Result<ImportSummary> {
     let root = directory_remote_root(directory, remote_path)?;
     info!(
@@ -210,9 +305,12 @@ async fn import_directory(
         check,
         "import directory started"
     );
+    progress.started(directory, &root, check);
     let mut summary = ImportSummary::new(root.clone(), check);
 
+    let root_index = progress.entry_started(&root, "folder");
     let root_entry = import_folder(endpoint, server_id, &root, check, conflict_policy).await;
+    progress.entry_finished(root_index, "folder", &root_entry);
     let root_ok = matches!(
         root_entry.action,
         Some(ImportAction::Create | ImportAction::Skip)
@@ -228,13 +326,13 @@ async fn import_directory(
         let entry = match entry {
             Ok(entry) => entry,
             Err(error) => {
-                let entry = ImportEntry::error(
-                    error
-                        .path()
-                        .map(|path| path.display().to_string())
-                        .unwrap_or_default(),
-                    format!("walk directory: {error}"),
-                );
+                let path = error
+                    .path()
+                    .map(|path| path.display().to_string())
+                    .unwrap_or_default();
+                let index = progress.entry_started(&path, "unknown");
+                let entry = ImportEntry::error(path, format!("walk directory: {error}"));
+                progress.entry_finished(index, "unknown", &entry);
                 log_entry(&entry, "unknown");
                 summary.push(entry);
                 continue;
@@ -252,17 +350,21 @@ async fn import_directory(
         let remote = match relative_remote_path(&root, directory, entry.path()) {
             Ok(remote) => remote,
             Err(error) => {
-                summary.push(ImportEntry::error(
-                    entry.path().display().to_string(),
-                    format!("{error:#}"),
-                ));
+                let path = entry.path().display().to_string();
+                let index = progress.entry_started(&path, "unknown");
+                let entry = ImportEntry::error(path, format!("{error:#}"));
+                progress.entry_finished(index, "unknown", &entry);
+                log_entry(&entry, "unknown");
+                summary.push(entry);
                 continue;
             }
         };
 
         let file_type = entry.file_type();
         if file_type.is_dir() {
+            let index = progress.entry_started(&remote, "folder");
             let result = import_folder(endpoint, server_id, &remote, check, conflict_policy).await;
+            progress.entry_finished(index, "folder", &result);
             if matches!(
                 result.action,
                 Some(ImportAction::Conflict | ImportAction::ParentMissing)
@@ -271,21 +373,24 @@ async fn import_directory(
             }
             summary.push(result);
         } else if file_type.is_file() {
-            summary.push(
-                import_file(
-                    endpoint,
-                    server_id,
-                    store,
-                    entry.path(),
-                    &remote,
-                    check,
-                    conflict_policy,
-                )
-                .await,
-            );
+            let index = progress.entry_started(&remote, "file");
+            let result = import_file(
+                endpoint,
+                server_id,
+                store,
+                entry.path(),
+                &remote,
+                check,
+                conflict_policy,
+            )
+            .await;
+            progress.entry_finished(index, "file", &result);
+            summary.push(result);
         } else {
+            let index = progress.entry_started(&remote, "unknown");
             let entry =
                 ImportEntry::error(remote, "unsupported file type (symlinks are not followed)");
+            progress.entry_finished(index, "unknown", &entry);
             log_entry(&entry, "unknown");
             summary.push(entry);
         }

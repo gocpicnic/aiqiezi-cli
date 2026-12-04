@@ -6,6 +6,7 @@
 */
 
 use aiqiezi_proto::{error_codes, Request, Response};
+use tokio::io::AsyncWrite;
 
 use crate::daemon::AppState;
 
@@ -23,6 +24,17 @@ mod vfs_count;
 mod vfs_ls;
 mod vfs_stat;
 mod vfs_tree;
+
+pub(super) async fn import_stream<W>(
+    state: &AppState,
+    request: Request,
+    writer: &mut W,
+) -> anyhow::Result<()>
+where
+    W: AsyncWrite + Unpin,
+{
+    import::handle_stream(state, request, writer).await
+}
 
 pub(crate) async fn execute(state: &AppState, request: Request) -> Response {
     let request_id = request.request_id;

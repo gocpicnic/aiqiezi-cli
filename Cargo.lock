@@ -63,7 +63,7 @@ dependencies = [
 
 [[package]]
 name = "aiqiezi-cli"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "aiqiezi-client",
  "aiqiezi-proto",
@@ -84,7 +84,7 @@ dependencies = [
 
 [[package]]
 name = "aiqiezi-client"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "aiqiezi-proto",
  "anyhow",

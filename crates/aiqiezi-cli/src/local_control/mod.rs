@@ -63,6 +63,10 @@ async fn handle_local(stream: local::LocalStream, state: Arc<AppState>) -> anyho
 
     let response = match serde_json::from_str::<Request>(line.trim()) {
         Ok(request) if request.version == PROTOCOL_VERSION => {
+            if request.command == "import-stream" {
+                commands::import_stream(&state, request, &mut write_half).await?;
+                return Ok(());
+            }
             commands::execute(&state, request).await
         }
         Ok(request) => Response::error(
