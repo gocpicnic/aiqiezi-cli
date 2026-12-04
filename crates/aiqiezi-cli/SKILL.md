@@ -350,6 +350,12 @@ the content later; it does not mean the server has the file yet.
   and that the client is whitelisted on aiqiezi-server.
 - timeouts after sleep or a network change: run `aiqiezi reconnect`; read-only
   requests also retry once after refreshing iroh network state.
+- import progress or errors: read
+  `<AIQIEZI_DATA_DIR>/logs/aiqiezi-client.YYYY-MM-DD.log`. The log records each
+  import entry, hashing start/end, conflicts, and the final summary.
+- Need more log detail: set `AIQIEZI_LOG_LEVEL` before starting the daemon.
+  Retention defaults to 10 daily files; override with
+  `AIQIEZI_LOG_MAX_FILES`.
 
 ## Current limitations
 

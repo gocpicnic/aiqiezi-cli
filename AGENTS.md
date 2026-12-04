@@ -308,6 +308,18 @@ error codes, and safety rules. Keep it in sync with CLI behavior.
   without extra server requests.
 - Do not add a remote `media-list`; detailed blob hash lists stay server-local.
 
+## Logging rules
+
+- Initialize logging only after loading `ClientConfig` so the log directory is
+  under `<AIQIEZI_DATA_DIR>/logs`.
+- Write daily rolling files named `aiqiezi-client.YYYY-MM-DD.log`.
+- Keep stderr logging for foreground commands.
+- Retain 10 daily files by default; allow `AIQIEZI_LOG_MAX_FILES` to override.
+- Log import starts, hashing boundaries, per-entry actions, conflicts/errors,
+  and the final summary. Do not log passwords or secret keys.
+- Never require a writable log directory for the CLI to function; fall back to
+  stderr and report the logging failure.
+
 ## Data rules
 
 - The CLI never writes directly to PostgreSQL.

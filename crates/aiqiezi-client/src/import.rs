@@ -19,7 +19,7 @@ use iroh_blobs::api::proto::ImportMode;
 use iroh_blobs::store::fs::FsStore;
 use iroh_blobs::{BlobFormat, Hash, HashAndFormat};
 use serde::{Deserialize, Serialize};
-use tracing::warn;
+use tracing::{info, warn};
 use walkdir::WalkDir;
 
 use crate::backend;
@@ -138,10 +138,17 @@ pub async fn import_path(
     let metadata = std::fs::metadata(&absolute)
         .with_context(|| format!("read metadata for {}", absolute.display()))?;
 
+    info!(
+        local = %absolute.display(),
+        check,
+        "import started"
+    );
+
     if metadata.is_file() {
         let remote = file_remote_path(&absolute, remote_path)?;
         let mut summary = ImportSummary::new(remote.clone(), check);
         summary.push(import_file(endpoint, server_id, store, &absolute, &remote, check).await);
+        log_summary(&summary);
         Ok(summary)
     } else if metadata.is_dir() {
         import_directory(endpoint, server_id, store, &absolute, remote_path, check).await
@@ -159,6 +166,12 @@ async fn import_directory(
     check: bool,
 ) -> anyhow::Result<ImportSummary> {
     let root = directory_remote_root(directory, remote_path)?;
+    info!(
+        local = %directory.display(),
+        remote = %root,
+        check,
+        "import directory started"
+    );
     let mut summary = ImportSummary::new(root.clone(), check);
 
     let root_entry = import_folder(endpoint, server_id, &root, check).await;
@@ -168,6 +181,7 @@ async fn import_directory(
     );
     summary.push(root_entry);
     if !root_ok {
+        log_summary(&summary);
         return Ok(summary);
     }
 
@@ -176,13 +190,15 @@ async fn import_directory(
         let entry = match entry {
             Ok(entry) => entry,
             Err(error) => {
-                summary.push(ImportEntry::error(
+                let entry = ImportEntry::error(
                     error
                         .path()
                         .map(|path| path.display().to_string())
                         .unwrap_or_default(),
                     format!("walk directory: {error}"),
-                ));
+                );
+                log_entry(&entry, "unknown");
+                summary.push(entry);
                 continue;
             }
         };
@@ -220,13 +236,14 @@ async fn import_directory(
             summary
                 .push(import_file(endpoint, server_id, store, entry.path(), &remote, check).await);
         } else {
-            summary.push(ImportEntry::error(
-                remote,
-                "unsupported file type (symlinks are not followed)",
-            ));
+            let entry =
+                ImportEntry::error(remote, "unsupported file type (symlinks are not followed)");
+            log_entry(&entry, "unknown");
+            summary.push(entry);
         }
     }
 
+    log_summary(&summary);
     Ok(summary)
 }
 
@@ -238,10 +255,13 @@ async fn import_file(
     remote_path: &str,
     check: bool,
 ) -> ImportEntry {
-    match import_file_inner(endpoint, server_id, store, local_path, remote_path, check).await {
-        Ok(result) => ImportEntry::from_result(result),
-        Err(error) => ImportEntry::error(remote_path, format!("{error:#}")),
-    }
+    let entry =
+        match import_file_inner(endpoint, server_id, store, local_path, remote_path, check).await {
+            Ok(result) => ImportEntry::from_result(result),
+            Err(error) => ImportEntry::error(remote_path, format!("{error:#}")),
+        };
+    log_entry(&entry, "file");
+    entry
 }
 
 async fn import_file_inner(
@@ -252,6 +272,12 @@ async fn import_file_inner(
     remote_path: &str,
     check: bool,
 ) -> anyhow::Result<ImportResult> {
+    info!(
+        path = %local_path.display(),
+        remote = %remote_path,
+        check,
+        "import file hashing started"
+    );
     let tag = store
         .blobs()
         .add_path_with_opts(AddPathOptions {
@@ -272,6 +298,13 @@ async fn import_file_inner(
         BlobStatus::Complete { size } => size,
         _ => bail!("imported blob is incomplete"),
     };
+    info!(
+        path = %local_path.display(),
+        remote = %remote_path,
+        hash = %hash,
+        size_bytes = size,
+        "import file hashed"
+    );
 
     // Protect the blob before submitting the import. The server downloads from
     // this client in the background, so the blob must survive until the server
@@ -352,10 +385,67 @@ async fn import_folder(
         check_only: check,
     };
 
-    match request_import(endpoint, server_id, params).await {
+    let entry = match request_import(endpoint, server_id, params).await {
         Ok(result) => ImportEntry::from_result(result),
         Err(error) => ImportEntry::error(remote_path, format!("{error:#}")),
+    };
+    log_entry(&entry, "folder");
+    entry
+}
+
+fn log_entry(entry: &ImportEntry, kind: &str) {
+    let action = action_name(entry.action);
+    let detail = entry.message.as_deref().unwrap_or("");
+    match entry.action {
+        Some(ImportAction::Conflict | ImportAction::ParentMissing) | None => {
+            warn!(
+                kind,
+                path = %entry.path,
+                action,
+                size_bytes = ?entry.size_bytes,
+                detail,
+                "import entry"
+            );
+        }
+        _ => {
+            info!(
+                kind,
+                path = %entry.path,
+                action,
+                size_bytes = ?entry.size_bytes,
+                detail,
+                "import entry"
+            );
+        }
     }
+}
+
+fn action_name(action: Option<ImportAction>) -> &'static str {
+    match action {
+        Some(ImportAction::Skip) => "skip",
+        Some(ImportAction::Register) => "register",
+        Some(ImportAction::Upload) => "upload",
+        Some(ImportAction::Queued) => "queued",
+        Some(ImportAction::Create) => "create",
+        Some(ImportAction::Conflict) => "conflict",
+        Some(ImportAction::ParentMissing) => "parent_missing",
+        None => "error",
+    }
+}
+
+fn log_summary(summary: &ImportSummary) {
+    info!(
+        root = %summary.root,
+        check = summary.check,
+        queued = summary.counts.queued,
+        registered = summary.counts.registered,
+        skipped = summary.counts.skipped,
+        folders_created = summary.counts.folders_created,
+        conflicts = summary.counts.conflicts,
+        errors = summary.counts.errors,
+        ok = summary.ok,
+        "import finished"
+    );
 }
 
 async fn request_import(

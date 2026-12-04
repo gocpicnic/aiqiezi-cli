@@ -33,8 +33,8 @@ fn main() -> ExitCode {
 
 fn run() -> anyhow::Result<()> {
     let cli = Cli::parse();
-    logging::init()?;
     let config = ClientConfig::from_env()?;
+    logging::init(&config)?;
     let json = cli.json;
 
     let runtime = tokio::runtime::Builder::new_multi_thread()

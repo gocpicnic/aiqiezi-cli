@@ -245,7 +245,21 @@ Environment variables:
 ```text
 AIQIEZI_DATA_DIR       # default: ./data
 AIQIEZI_RUNTIME_DIR    # default: <AIQIEZI_DATA_DIR>/run
-AIQIEZI_LOG_LEVEL      # default: info
+AIQIEZI_LOG_LEVEL      # default: aiqiezi_cli=info,aiqiezi_client=info,iroh=warn
+AIQIEZI_LOG_MAX_FILES  # default: 10 daily files
+```
+
+The client writes daily rolling logs to:
+
+```text
+<AIQIEZI_DATA_DIR>/logs/aiqiezi-client.YYYY-MM-DD.log
+```
+
+Logs include import starts, file hashing, per-entry actions, conflicts, errors,
+and final summaries. Follow the current log with:
+
+```bash
+tail -f "$AIQIEZI_DATA_DIR/logs/aiqiezi-client.$(date +%F).log"
 ```
 
 The aiqiezi-server EndpointId is stored in:
@@ -349,7 +363,7 @@ make version
 - `--version` prints both:
 
 ```text
-aiqiezi 0.4.0 (build 20261204021357)
+aiqiezi 0.5.0 (build 20261204042511)
 ```
 
 - The JSON `version` field is the semantic version, and `build_date` is a
