@@ -37,7 +37,9 @@ First CLI milestone implemented:
 - server-only iroh firewall;
 - `start`, `stop`, `status`, `whoami`, `set-server`, `login`,
   `change-password`, `server-info`, `backendping`, `import`, `media-status`,
-  `vfs-ls`, `vfs-tree`, `vfs-stat`, and `vfs-count`.
+  `vfs-ls`, `vfs-tree`, `vfs-stat`, and `vfs-count`;
+- streaming import progress, conflict policies, hash-aware output, and daily
+  rolling logs.
 
 The GUI is still deferred.
 
@@ -342,8 +344,18 @@ reads three lines: old password, new password, and confirmation.
 
 `import --json` returns the local command response envelope. Its `data` field
 contains `root`, `check`, `ok`, `entries`, and `counts`. Each entry has `path`,
-`action`, `executed`, `transferred`, optional IDs, and an optional message. The
-command exits nonzero when any entry is a conflict or error.
+`action`, `executed`, `transferred`, optional IDs, `content_hash`,
+`existing_content_hash`, `renamed_from`, size, and message. The command exits
+nonzero when any entry is a conflict or error.
+
+`import --plain` writes one tab-separated row per entry:
+
+```text
+action  content_hash  existing_content_hash  renamed_from  path  size_bytes  message
+```
+
+Human and plain imports print each entry as soon as it finishes. JSON imports
+print only the final envelope.
 
 Rules:
 

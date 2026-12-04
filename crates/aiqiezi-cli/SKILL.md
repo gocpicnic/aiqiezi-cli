@@ -321,6 +321,8 @@ Import a directory:
 ```bash
 aiqiezi import ~/Pictures/2024
 aiqiezi import ~/Pictures/2024 --remote-path /photos/2024
+aiqiezi import ~/Pictures/2024 --on-conflict rename --human
+aiqiezi import ~/Pictures/2024 --plain
 ```
 
 Check server media health:
@@ -380,7 +382,7 @@ is server-local only and is not available through the client.
 The daemon currently starts in the foreground; use the background examples
 above for agent use.
 
-The import command submits entries sequentially, but each file is queued for
-background download. A large directory may finish submitting quickly while the
-server is still downloading. There is no progress stream or `--wait` yet; run
-`aiqiezi import --check` later to see whether the path is complete.
+The import command submits entries sequentially, but human and plain modes now
+print each entry as it finishes. A large directory continues showing progress
+while the server downloads queued files in the background. There is no `--wait`
+yet; run `aiqiezi import --check` later to see whether the path is complete.
