@@ -300,6 +300,13 @@ error codes, and safety rules. Keep it in sync with CLI behavior.
 - Protect queued blobs with a persistent `import/<hash>` tag. Remove the tag
   when the server reports `skip` or `register`; keep it while queued.
 - Do not create client-side VFS or metadata state. The server owns metadata.
+- `media-status` is the client-facing detailed diagnostics command. It calls
+  the server `server-check` JSON command and must not expose server-local media
+  paths or raw download errors.
+- `vfs-ls`, `vfs-tree`, `vfs-stat`, and `vfs-count` are read-only JSON
+  commands. Keep JSON as the canonical output and render `--human` locally
+  without extra server requests.
+- Do not add a remote `media-list`; detailed blob hash lists stay server-local.
 
 ## Data rules
 
@@ -471,6 +478,8 @@ For Markdown use an HTML comment with the same content.
 - Test that queued blobs keep their persistent `import/<hash>` tag and that
   completed imports release it.
 - Test that re-importing the same tree is idempotent.
+- Test media-status and VFS command parsing, JSON passthrough, and human
+  renderers, including `--strict` and ASCII/Unicode trees.
 - Keep `SKILL.md` examples aligned with tests.
 - Integration tests must not require production data or secrets.
 

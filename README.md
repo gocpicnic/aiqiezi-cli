@@ -36,7 +36,8 @@ First CLI milestone implemented:
 - aiqiezi-server EndpointId stored in a config file;
 - server-only iroh firewall;
 - `start`, `stop`, `status`, `whoami`, `set-server`, `login`,
-  `change-password`, `server-info`, `backendping`, and `import`.
+  `change-password`, `server-info`, `backendping`, `import`, `media-status`,
+  `vfs-ls`, `vfs-tree`, `vfs-stat`, and `vfs-count`.
 
 The GUI is still deferred.
 
@@ -168,6 +169,11 @@ aiqiezi change-password [--password-stdin]
 aiqiezi server-info
 aiqiezi backendping [--timeout 10] [--count 0] [--interval 1]
 aiqiezi import <path> [--remote-path <vfs-path>] [--check] [--json]
+aiqiezi media-status [--deep] [--human] [--strict]
+aiqiezi vfs-ls [path] [--limit 200] [--cursor NAME] [--human]
+aiqiezi vfs-tree [path] [--depth 3] [--dirs-only] [--max-nodes 5000] [--human] [--ascii]
+aiqiezi vfs-stat <path> [--human]
+aiqiezi vfs-count [path] [--human]
 ```
 
 `import` accepts a local file or directory. It hashes each file with
@@ -205,6 +211,19 @@ Directories are walked in pre-order; folders are created before their files
 are queued. Re-running the same import is safe and produces mostly `skip`
 results once the server has downloaded the content.
 
+`media-status` shows the server's database, media store, download queue, and
+consistency health. JSON is the default. `--deep` scans every tagged/stored
+blob and cross-checks completed assets; `--human` prints a detailed operator
+report; `--strict` exits nonzero when the server reports a problem or a deep
+scan finds an inconsistency. The detailed `media-list` command remains
+server-local.
+
+`vfs-ls`, `vfs-tree`, `vfs-stat`, and `vfs-count` read the PostgreSQL-backed
+VFS. JSON is the default. Add `--human` for p2p-style listings and Linux
+`tree`-style output; `vfs-tree --human --ascii` uses ASCII tree characters.
+`vfs-ls` supports name-cursor pagination, and `vfs-tree` is bounded by
+`--depth` and `--max-nodes`.
+
 `--json` is a global flag. `whoami --json` prints a JSON object; socket
 commands already print the JSON response envelope.
 
@@ -217,7 +236,7 @@ For AI agents, `login --password-stdin` reads one password line and
 `change-password --password-stdin` reads old password, new password, and
 confirmation, one per line. See [SKILL.md](crates/aiqiezi-cli/SKILL.md).
 
-Future commands will add folders, search, download, and asset reads.
+Future commands will add folder writes, search, downloads, and metadata reads.
 
 ## Configuration
 
@@ -330,7 +349,7 @@ make version
 - `--version` prints both:
 
 ```text
-aiqiezi 0.3.0 (build 20261203060533)
+aiqiezi 0.4.0 (build 20261204021357)
 ```
 
 - The JSON `version` field is the semantic version, and `build_date` is a

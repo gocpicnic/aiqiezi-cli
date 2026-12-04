@@ -83,6 +83,69 @@ pub enum Command {
         #[arg(long)]
         check: bool,
     },
+    /// Show detailed server media and storage status
+    #[command(name = "media-status")]
+    MediaStatus {
+        /// Probe every tagged/stored blob and cross-check completed assets
+        #[arg(long)]
+        deep: bool,
+        /// Print a human-readable report
+        #[arg(long)]
+        human: bool,
+        /// Exit nonzero when the server reports an inconsistency
+        #[arg(long)]
+        strict: bool,
+    },
+    /// List one VFS folder
+    VfsLs {
+        /// VFS path (default: /)
+        path: Option<String>,
+        /// Maximum entries to return (1-1000)
+        #[arg(long, default_value_t = 200)]
+        limit: u32,
+        /// Continue after this name
+        #[arg(long)]
+        cursor: Option<String>,
+        /// Print a human-readable listing
+        #[arg(long)]
+        human: bool,
+    },
+    /// Walk a VFS folder recursively
+    VfsTree {
+        /// VFS path (default: /)
+        path: Option<String>,
+        /// Maximum depth below the selected path
+        #[arg(long, default_value_t = 3)]
+        depth: u32,
+        /// Show only folders
+        #[arg(long)]
+        dirs_only: bool,
+        /// Maximum entries before truncating
+        #[arg(long, default_value_t = 5000)]
+        max_nodes: u32,
+        /// Print a human-readable tree
+        #[arg(long)]
+        human: bool,
+        /// Use ASCII tree characters
+        #[arg(long)]
+        ascii: bool,
+    },
+    /// Show one VFS node
+    VfsStat {
+        /// VFS path
+        path: String,
+        /// Print human-readable details
+        #[arg(long)]
+        human: bool,
+    },
+    /// Count a VFS subtree
+    VfsCount {
+        /// VFS path (default: /)
+        path: Option<String>,
+        /// Print a human-readable summary
+        #[arg(long)]
+        human: bool,
+    },
 }
 
 #[cfg(test)]
@@ -130,6 +193,68 @@ mod tests {
     fn parses_start_without_endpoint_id() {
         let cli = Cli::try_parse_from(["aiqiezi", "start"]).unwrap();
         assert!(matches!(cli.command, Command::Start { endpoint_id: None }));
+    }
+
+    #[test]
+    fn parses_media_status_flags() {
+        let cli = Cli::try_parse_from(["aiqiezi", "media-status", "--deep", "--human", "--strict"])
+            .unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::MediaStatus {
+                deep: true,
+                human: true,
+                strict: true
+            }
+        ));
+    }
+
+    #[test]
+    fn parses_vfs_commands() {
+        let ls = Cli::try_parse_from(["aiqiezi", "vfs-ls", "/2024", "--limit", "10"]).unwrap();
+        assert!(matches!(
+            ls.command,
+            Command::VfsLs {
+                path: Some(path),
+                limit: 10,
+                cursor: None,
+                human: false
+            } if path == "/2024"
+        ));
+
+        let tree = Cli::try_parse_from([
+            "aiqiezi",
+            "vfs-tree",
+            "/",
+            "--depth",
+            "2",
+            "--dirs-only",
+            "--human",
+            "--ascii",
+        ])
+        .unwrap();
+        assert!(matches!(
+            tree.command,
+            Command::VfsTree {
+                depth: 2,
+                dirs_only: true,
+                human: true,
+                ascii: true,
+                ..
+            }
+        ));
+
+        let stat = Cli::try_parse_from(["aiqiezi", "vfs-stat", "/photo.jpg", "--human"]).unwrap();
+        assert!(matches!(stat.command, Command::VfsStat { human: true, .. }));
+
+        let count = Cli::try_parse_from(["aiqiezi", "vfs-count"]).unwrap();
+        assert!(matches!(
+            count.command,
+            Command::VfsCount {
+                path: None,
+                human: false
+            }
+        ));
     }
 
     #[test]

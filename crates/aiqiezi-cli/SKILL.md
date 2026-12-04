@@ -144,6 +144,11 @@ aiqiezi change-password [--password-stdin]
 aiqiezi server-info
 aiqiezi backendping [--timeout 10] [--count 0] [--interval 1]
 aiqiezi import <path> [--remote-path <vfs-path>] [--check] [--json]
+aiqiezi media-status [--deep] [--human] [--strict]
+aiqiezi vfs-ls [path] [--limit 200] [--cursor NAME] [--human]
+aiqiezi vfs-tree [path] [--depth 3] [--dirs-only] [--max-nodes 5000] [--human] [--ascii]
+aiqiezi vfs-stat <path> [--human]
+aiqiezi vfs-count [path] [--human]
 ```
 
 `--json` is a global flag accepted by every command. Socket commands already
@@ -164,6 +169,17 @@ idempotent.
 `--count 1 --json` for a single machine-readable result; the JSON envelope's
 `data` contains `server_id`, `connect_ms`, `latency_ms`, and `transport`.
 Without `--count`, it pings forever.
+
+`media-status` reports database, media-store, queue, and consistency health.
+JSON is the default. `--deep` performs the blob/asset consistency scan;
+`--human` prints the detailed operator report; `--strict` exits nonzero when
+the server reports a problem or the deep scan finds an inconsistency.
+
+`vfs-ls`, `vfs-tree`, `vfs-stat`, and `vfs-count` read the VFS. JSON is the
+default; add `--human` for p2p-style listings and Linux `tree` output.
+`vfs-tree --human --ascii` uses ASCII tree characters. `vfs-ls` supports
+`--limit` and `--cursor`; `vfs-tree` supports `--depth`, `--dirs-only`, and
+`--max-nodes`.
 
 ## JSON output
 
@@ -218,6 +234,15 @@ entries        per-entry path, action, executed, transferred, IDs, message
 counts         queued, registered, skipped, folders_created,
                conflicts, errors
 ```
+
+`aiqiezi media-status` returns server `version`, `build_date`, `ok`, `deep`,
+`checks`, `database`, `media`, `assets`, `queue`, `store`, and `consistency`.
+`consistency` is null unless `--deep` is used.
+
+`aiqiezi vfs-ls` returns `path`, `entries`, `next_cursor`, and `truncated`.
+`vfs-tree` returns `path`, `max_depth`, `dirs_only`, `entries`, and
+`truncated`. `vfs-stat` returns one VFS entry. `vfs-count` returns `path`,
+`folders`, `files`, and `total_bytes`.
 
 ## Error codes
 
@@ -284,6 +309,26 @@ aiqiezi import ~/Pictures/2024
 aiqiezi import ~/Pictures/2024 --remote-path /photos/2024
 ```
 
+Check server media health:
+
+```bash
+aiqiezi media-status --deep
+aiqiezi media-status --deep --human
+aiqiezi media-status --deep --strict
+```
+
+Inspect the VFS:
+
+```bash
+aiqiezi vfs-ls /
+aiqiezi vfs-ls /2024 --limit 50
+aiqiezi vfs-ls /2024 --human
+aiqiezi vfs-tree / --human --depth 3
+aiqiezi vfs-tree / --human --ascii
+aiqiezi vfs-stat /2024/photo.jpg --human
+aiqiezi vfs-count /
+```
+
 The import summary counts queued, registered, skipped, folder-created,
 conflict, and error entries. Exit code is nonzero when any entry is a conflict
 or error. `queued` means the server accepted the metadata and will download
@@ -308,8 +353,9 @@ the content later; it does not mean the server has the file yet.
 
 ## Current limitations
 
-Only these commands exist today. Folder management, search, download, and asset
-read commands are future work; do not invent them.
+Only these commands exist today. VFS writes, search, downloads, and metadata
+editing are future work; do not invent them. The detailed `media-list` command
+is server-local only and is not available through the client.
 
 The daemon currently starts in the foreground; use the background examples
 above for agent use.
