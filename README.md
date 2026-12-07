@@ -396,7 +396,7 @@ make version
 - `--version` prints both:
 
 ```text
-aiqiezi 0.7.0 (build 20261204062003)
+aiqiezi 0.7.1 (build 20261207070717)
 ```
 
 - The JSON `version` field is the semantic version, and `build_date` is a

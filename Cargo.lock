@@ -63,7 +63,7 @@ dependencies = [
 
 [[package]]
 name = "aiqiezi-cli"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "aiqiezi-client",
  "aiqiezi-proto",
@@ -91,7 +91,6 @@ dependencies = [
  "interprocess",
  "iroh",
  "iroh-blobs",
- "iroh-mdns-address-lookup",
  "mime_guess",
  "serde",
  "serde_json",

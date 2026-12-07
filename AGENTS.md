@@ -85,7 +85,9 @@ Keep one command per file in both layers:
 ```text
 crates/aiqiezi-cli/src/
 ├── cli_commands/                  # local CLI commands
-│   ├── mod.rs                 # declarations + dispatch only
+│   ├── mod.rs                 # index only
+│   ├── dispatch.rs            # command dispatch
+│   ├── shared.rs              # response and stdin helpers
 │   ├── start.rs
 │   ├── stop.rs
 │   ├── status.rs
@@ -98,12 +100,15 @@ crates/aiqiezi-cli/src/
 │   ├── backend_ping.rs
 │   └── import.rs
 ├── daemon/
-│   ├── mod.rs                 # AppState, endpoint lifecycle
+│   ├── mod.rs                 # index only
+│   ├── runner.rs              # AppState, endpoint lifecycle
 │   └── backend.rs             # shared backend_request helper
 └── local_control/
-    ├── mod.rs                 # local socket server and framing
+    ├── mod.rs                 # index only
+    ├── server.rs              # local socket server and framing
     └── commands/              # local daemon handlers
-        ├── mod.rs             # declarations + dispatch only
+        ├── mod.rs             # index only
+        ├── dispatch.rs        # local command dispatch
         ├── status.rs
         ├── set_server.rs
         ├── shutdown.rs
@@ -116,7 +121,10 @@ crates/aiqiezi-cli/src/
 ```
 
 - Each command file owns one public `run` or `handle` entry point.
-- `mod.rs` files do not contain command logic.
+- `mod.rs` files are indexes only: module declarations and re-exports. Do not
+  put implementation or dispatch logic in them.
+- Leaf modules without submodules use a single `name.rs` file. Do not create a
+  directory whose only file is `mod.rs`.
 - `main.rs` only parses, configures, builds the runtime, and calls dispatch.
 - Tests live beside the command they exercise.
 - `daemon/backend.rs` is a shared backend transport helper, not a command.
