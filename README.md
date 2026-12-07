@@ -259,7 +259,20 @@ For AI agents, `login --password-stdin` reads one password line and
 `change-password --password-stdin` reads old password, new password, and
 confirmation, one per line. See [SKILL.md](crates/aiqiezi-cli/SKILL.md).
 
-Future commands will add folder writes, search, downloads, and metadata reads.
+## Media processing
+
+The server never decodes, transcodes, or generates thumbnails. The CLI extracts
+media properties locally and sends them with import. Thumbnails are generated
+by the client and cached locally, for example at
+`data/cache/thumbs/v1/<content-hash>.webp`; they are not uploaded to the server.
+
+The planned `aiqiezi-media` crate is shared by the CLI and the future GUI. Photo
+properties and thumbnails use a pure-Rust image/EXIF path. Video properties and
+thumbnails use system `ffmpeg`/`ffprobe` when available and are skipped when it
+is missing; extraction failure must not fail import.
+
+Future commands will add folder writes, search, downloads, metadata reads, and
+local thumbnail generation.
 
 ## Configuration
 
