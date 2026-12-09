@@ -1,13 +1,13 @@
 [package]
 name = "aiqiezi-client"
-version = "0.8.0"
+version = "0.9.0"
 edition = "2021"
 license = "AGPL-3.0"
 description = "Shared Rust client library for aiqiezi-server"
 repository = "https://github.com/gocpicnic/aiqiezi-cli"
 
 [dependencies]
-aiqiezi-proto = { git = "https://github.com/gocpicnic/aiqiezi-server", rev = "b0a04d7933cc3871c95ffd33007b7873a1fb5c40" }
+aiqiezi-proto = { git = "https://github.com/gocpicnic/aiqiezi-server", rev = "c3ad5bd1be570e4729c0a3a38fb05fa645e2a905" }
 anyhow = "1"
 interprocess = { version = "2.4", features = ["tokio"] }
 iroh = "1.0"

@@ -63,7 +63,7 @@ dependencies = [
 
 [[package]]
 name = "aiqiezi-cli"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "aiqiezi-client",
  "aiqiezi-proto",
@@ -84,7 +84,7 @@ dependencies = [
 
 [[package]]
 name = "aiqiezi-client"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "aiqiezi-proto",
  "anyhow",
@@ -103,7 +103,7 @@ dependencies = [
 [[package]]
 name = "aiqiezi-proto"
 version = "0.1.0"
-source = "git+https://github.com/gocpicnic/aiqiezi-server?rev=b0a04d7933cc3871c95ffd33007b7873a1fb5c40#b0a04d7933cc3871c95ffd33007b7873a1fb5c40"
+source = "git+https://github.com/gocpicnic/aiqiezi-server?rev=c3ad5bd1be570e4729c0a3a38fb05fa645e2a905#c3ad5bd1be570e4729c0a3a38fb05fa645e2a905"
 dependencies = [
  "serde",
  "serde_json",
@@ -709,7 +709,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c54e03a951783e8b327515db3f2a2fd0e3bed362a96b066f341ce66ed49b4ead"
 dependencies = [
  "data-encoding",
- "syn 3.0.9",
+ "syn 1.0.109",
 ]
 
 [[package]]

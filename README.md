@@ -181,7 +181,10 @@ aiqiezi vfs-count [path] [--human]
 
 `import` accepts a local file or directory. It hashes each file with
 `ImportMode::TryReference`, asks the server whether the content and VFS path
-already exist, and transfers bytes only when needed.
+already exist, and transfers bytes only when needed. The request carries the
+remote path, content hash, size, MIME type, source timestamps, and the optional
+captured time. The server stores canonical asset times; VFS paths do not carry
+their own file times.
 
 Default remote paths:
 
@@ -247,6 +250,10 @@ VFS. JSON is the default. Add `--human` for p2p-style listings and Linux
 `vfs-ls` supports name-cursor pagination, and `vfs-tree` is bounded by
 `--depth` and `--max-nodes`.
 
+VFS nodes are path-only. `vfs-stat` shows the linked asset’s canonical
+`captured_at`, `source_created_at`, `source_modified_at`, `search_time`, and
+`time_source`; it does not read per-path file times.
+
 `--json` is a global flag. `whoami --json` prints a JSON object; socket
 commands already print the JSON response envelope.
 
@@ -261,8 +268,10 @@ confirmation, one per line. See [SKILL.md](crates/aiqiezi-cli/SKILL.md).
 
 ## Media processing
 
-The server never decodes, transcodes, or generates thumbnails. The CLI extracts
-media properties locally and sends them with import. Thumbnails are generated
+The server never decodes, transcodes, or generates thumbnails. The planned
+`aiqiezi-media` crate will extract EXIF, dimensions, duration, camera, and
+orientation locally and send them with import; the current import carries
+filesystem timestamps and an optional captured time. Thumbnails are generated
 by the client and cached locally, for example at
 `data/cache/thumbs/v1/<content-hash>.webp`; they are not uploaded to the server.
 
@@ -431,7 +440,7 @@ make version
 - `--version` prints both:
 
 ```text
-aiqiezi 0.8.0 (build 20261209081117)
+aiqiezi 0.9.0 (build 20261209090108)
 ```
 
 - The JSON `version` field is the semantic version, and `build_date` is a

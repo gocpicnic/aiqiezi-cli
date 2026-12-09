@@ -335,13 +335,18 @@ error codes, and safety rules. Keep it in sync with CLI behavior.
   display hashes, but machine output must be complete.
 - Protect queued blobs with a persistent `import/<hash>` tag. Remove the tag
   when the server reports `skip` or `register`; keep it while queued.
+- Import sends filesystem `source_created_at_ms` / `source_modified_at_ms` and
+  may send `captured_at_ms`, `captured_at_source`, and
+  `captured_at_offset_minutes`. The server stores canonical asset times;
+  VFS paths are path-only. `vfs-stat` reads asset times, not per-path times.
 - Do not create client-side VFS or metadata state. The server owns metadata.
 - `media-status` is the client-facing detailed diagnostics command. It calls
   the server `server-check` JSON command and must not expose server-local media
   paths or raw download errors.
 - `vfs-ls`, `vfs-tree`, `vfs-stat`, and `vfs-count` are read-only JSON
   commands. Keep JSON as the canonical output and render `--human` locally
-  without extra server requests.
+  without extra server requests. `vfs-stat` renders the linked asset’s
+  canonical times; VFS nodes themselves are path-only.
 - Import progress uses the local-only `import-stream` command. Keep the old
   `import` command for compatibility and fall back when a daemon does not
   support streaming.

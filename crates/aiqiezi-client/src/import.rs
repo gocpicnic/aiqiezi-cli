@@ -498,6 +498,9 @@ async fn import_file_inner(
         mime_type,
         source_created_at_ms,
         source_modified_at_ms,
+        captured_at_ms: None,
+        captured_at_source: None,
+        captured_at_offset_minutes: None,
         check_only: check,
         conflict_policy,
     };
@@ -557,6 +560,9 @@ async fn import_folder(
         mime_type: None,
         source_created_at_ms: None,
         source_modified_at_ms: None,
+        captured_at_ms: None,
+        captured_at_source: None,
+        captured_at_offset_minutes: None,
         check_only: check,
         conflict_policy,
     };
