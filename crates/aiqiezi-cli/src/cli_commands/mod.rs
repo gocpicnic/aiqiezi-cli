@@ -8,6 +8,7 @@
 pub mod backend_ping;
 pub mod change_password;
 mod dispatch;
+pub mod history;
 pub mod import;
 pub mod login;
 mod media_render;

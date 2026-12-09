@@ -145,6 +145,10 @@ aiqiezi server-info
 aiqiezi backendping [--timeout 10] [--count 0] [--interval 1]
 aiqiezi import <path> [--remote-path <vfs-path>] [--check]
              [--on-conflict error|skip|rename] [--human|--plain] [--json]
+aiqiezi history [--limit 50] [--before ID] [--local-path TEXT]
+                [--remote-path TEXT] [--hash HASH] [--action ACTION]
+                [--include-check] [--since RFC3339] [--until RFC3339]
+                [--human|--plain] [--json]
 aiqiezi media-status [--deep] [--human] [--strict]
 aiqiezi vfs-ls [path] [--limit 200] [--cursor NAME] [--human]
 aiqiezi vfs-tree [path] [--depth 3] [--dirs-only] [--max-nodes 5000] [--human] [--ascii]
@@ -177,6 +181,16 @@ envelope.
 Import entries include the full BLAKE3 `content_hash`. Conflicts include
 `existing_content_hash`; renamed entries include `renamed_from`. Use `--plain`
 for tab-separated rows and `--json` for the response envelope.
+
+The daemon also records every import entry in a client-local SQLite history at
+`<AIQIEZI_DATA_DIR>/aiqiezi-client.sqlite`. The full local source path is
+stored only there and is never sent to the server. Check-only entries are
+recorded but hidden by default.
+
+`aiqiezi history` reads that history newest first. JSON is the default; add
+`--human` or `--plain` for text. Filter with `--local-path`, `--remote-path`,
+`--hash`, `--action`, `--since`, `--until`, and `--include-check`. Use
+`--limit` and `--before` (the previous page's `next_before`) to paginate.
 
 `backendping` tests the client daemon → server connection. Use
 `--count 1 --json` for a single machine-readable result; the JSON envelope's
@@ -243,11 +257,18 @@ socket         local socket path
 root           remote VFS root that was imported
 check          true when --check was used
 ok             false when any entry is a conflict or error
-entries        per-entry path, action, executed, transferred, IDs, hashes,
-               renamed_from, size, message
+entries        per-entry path, local_path, kind, action, executed,
+               transferred, IDs, hashes, renamed_from, size, message
 counts         queued, registered, skipped, folders_created,
                conflicts, errors
 ```
+
+`aiqiezi history --json` returns `entries` and `next_before`. Each entry has
+`id`, `imported_at`, `server_id`, `client_id`, `local_path`, `remote_path`,
+`kind`, `content_hash`, `size_bytes`, `action`, `executed`, `transferred`,
+`check_only`, `conflict_policy`, optional `asset_id`, `vfs_node_id`,
+`existing_content_hash`, `message`, `source_created_at`, and
+`source_modified_at`.
 
 `aiqiezi media-status` returns server `version`, `build_date`, `ok`, `deep`,
 `checks`, `database`, `media`, `assets`, `queue`, `store`, and `consistency`.
@@ -323,6 +344,15 @@ aiqiezi import ~/Pictures/2024
 aiqiezi import ~/Pictures/2024 --remote-path /photos/2024
 aiqiezi import ~/Pictures/2024 --on-conflict rename --human
 aiqiezi import ~/Pictures/2024 --plain
+```
+
+Inspect local upload history:
+
+```bash
+aiqiezi history --human
+aiqiezi history --limit 20 --json
+aiqiezi history --local-path 2024 --human
+aiqiezi history --hash <content-hash> --include-check --json
 ```
 
 Check server media health:

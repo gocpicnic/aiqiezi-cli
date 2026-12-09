@@ -8,6 +8,7 @@
 mod cli;
 mod cli_commands;
 mod daemon;
+mod history;
 mod local_control;
 mod lock;
 mod logging;

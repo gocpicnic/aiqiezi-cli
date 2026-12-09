@@ -44,7 +44,7 @@ pub enum ImportProgressEvent {
     EntryFinished {
         index: u64,
         kind: String,
-        entry: ImportEntry,
+        entry: Box<ImportEntry>,
     },
 }
 
@@ -81,7 +81,7 @@ impl ImportProgress {
         self.send(ImportProgressEvent::EntryFinished {
             index,
             kind: kind.to_string(),
-            entry: entry.clone(),
+            entry: Box::new(entry.clone()),
         });
     }
 
@@ -95,6 +95,12 @@ impl ImportProgress {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ImportEntry {
     pub path: String,
+    /// Full local source path. Client-only; never sent to the server.
+    #[serde(default)]
+    pub local_path: String,
+    /// `file`, `folder`, or `error`.
+    #[serde(default)]
+    pub kind: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action: Option<ImportAction>,
     pub executed: bool,
@@ -116,9 +122,16 @@ pub struct ImportEntry {
 }
 
 impl ImportEntry {
-    fn from_result(result: ImportResult, original_path: &str) -> Self {
+    fn from_result(
+        result: ImportResult,
+        original_path: &str,
+        local_path: &Path,
+        kind: &str,
+    ) -> Self {
         Self {
             path: result.path.clone(),
+            local_path: local_path.display().to_string(),
+            kind: kind.to_string(),
             action: Some(result.action),
             executed: result.executed,
             transferred: result.transferred,
@@ -136,9 +149,16 @@ impl ImportEntry {
         }
     }
 
-    fn error(path: impl Into<String>, message: impl Into<String>) -> Self {
+    fn error(
+        path: impl Into<String>,
+        local_path: &Path,
+        kind: &str,
+        message: impl Into<String>,
+    ) -> Self {
         Self {
             path: path.into(),
+            local_path: local_path.display().to_string(),
+            kind: kind.to_string(),
             action: None,
             executed: false,
             transferred: false,
@@ -309,7 +329,15 @@ async fn import_directory(
     let mut summary = ImportSummary::new(root.clone(), check);
 
     let root_index = progress.entry_started(&root, "folder");
-    let root_entry = import_folder(endpoint, server_id, &root, check, conflict_policy).await;
+    let root_entry = import_folder(
+        endpoint,
+        server_id,
+        directory,
+        &root,
+        check,
+        conflict_policy,
+    )
+    .await;
     progress.entry_finished(root_index, "folder", &root_entry);
     let root_ok = matches!(
         root_entry.action,
@@ -326,14 +354,17 @@ async fn import_directory(
         let entry = match entry {
             Ok(entry) => entry,
             Err(error) => {
-                let path = error
-                    .path()
-                    .map(|path| path.display().to_string())
-                    .unwrap_or_default();
-                let index = progress.entry_started(&path, "unknown");
-                let entry = ImportEntry::error(path, format!("walk directory: {error}"));
-                progress.entry_finished(index, "unknown", &entry);
-                log_entry(&entry, "unknown");
+                let local_path = error.path().unwrap_or(directory);
+                let path = local_path.display().to_string();
+                let index = progress.entry_started(&path, "error");
+                let entry = ImportEntry::error(
+                    path,
+                    local_path,
+                    "error",
+                    format!("walk directory: {error}"),
+                );
+                progress.entry_finished(index, "error", &entry);
+                log_entry(&entry, "error");
                 summary.push(entry);
                 continue;
             }
@@ -350,11 +381,12 @@ async fn import_directory(
         let remote = match relative_remote_path(&root, directory, entry.path()) {
             Ok(remote) => remote,
             Err(error) => {
-                let path = entry.path().display().to_string();
-                let index = progress.entry_started(&path, "unknown");
-                let entry = ImportEntry::error(path, format!("{error:#}"));
-                progress.entry_finished(index, "unknown", &entry);
-                log_entry(&entry, "unknown");
+                let local_path = entry.path();
+                let path = local_path.display().to_string();
+                let index = progress.entry_started(&path, "error");
+                let entry = ImportEntry::error(path, local_path, "error", format!("{error:#}"));
+                progress.entry_finished(index, "error", &entry);
+                log_entry(&entry, "error");
                 summary.push(entry);
                 continue;
             }
@@ -363,7 +395,15 @@ async fn import_directory(
         let file_type = entry.file_type();
         if file_type.is_dir() {
             let index = progress.entry_started(&remote, "folder");
-            let result = import_folder(endpoint, server_id, &remote, check, conflict_policy).await;
+            let result = import_folder(
+                endpoint,
+                server_id,
+                entry.path(),
+                &remote,
+                check,
+                conflict_policy,
+            )
+            .await;
             progress.entry_finished(index, "folder", &result);
             if matches!(
                 result.action,
@@ -387,11 +427,15 @@ async fn import_directory(
             progress.entry_finished(index, "file", &result);
             summary.push(result);
         } else {
-            let index = progress.entry_started(&remote, "unknown");
-            let entry =
-                ImportEntry::error(remote, "unsupported file type (symlinks are not followed)");
-            progress.entry_finished(index, "unknown", &entry);
-            log_entry(&entry, "unknown");
+            let index = progress.entry_started(&remote, "error");
+            let entry = ImportEntry::error(
+                remote,
+                entry.path(),
+                "error",
+                "unsupported file type (symlinks are not followed)",
+            );
+            progress.entry_finished(index, "error", &entry);
+            log_entry(&entry, "error");
             summary.push(entry);
         }
     }
@@ -420,8 +464,8 @@ async fn import_file(
     )
     .await
     {
-        Ok(result) => ImportEntry::from_result(result, remote_path),
-        Err(error) => ImportEntry::error(remote_path, format!("{error:#}")),
+        Ok(result) => ImportEntry::from_result(result, remote_path, local_path, "file"),
+        Err(error) => ImportEntry::error(remote_path, local_path, "error", format!("{error:#}")),
     };
     log_entry(&entry, "file");
     entry
@@ -548,6 +592,7 @@ fn import_tag(hash: Hash) -> String {
 async fn import_folder(
     endpoint: &Endpoint,
     server_id: EndpointId,
+    local_path: &Path,
     remote_path: &str,
     check: bool,
     conflict_policy: ConflictPolicy,
@@ -568,8 +613,8 @@ async fn import_folder(
     };
 
     let entry = match request_import(endpoint, server_id, params).await {
-        Ok(result) => ImportEntry::from_result(result, remote_path),
-        Err(error) => ImportEntry::error(remote_path, format!("{error:#}")),
+        Ok(result) => ImportEntry::from_result(result, remote_path, local_path, "folder"),
+        Err(error) => ImportEntry::error(remote_path, local_path, "error", format!("{error:#}")),
     };
     log_entry(&entry, "folder");
     entry

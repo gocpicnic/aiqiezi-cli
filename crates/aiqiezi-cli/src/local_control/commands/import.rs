@@ -7,14 +7,16 @@
 
 use std::path::Path;
 
-use aiqiezi_client::import::{self, ImportProgressEvent};
+use aiqiezi_client::import::{self, ImportEntry, ImportProgressEvent};
 use aiqiezi_client::local::LocalStreamMessage;
-use aiqiezi_proto::{error_codes, ConflictPolicy, Request, Response};
+use aiqiezi_proto::{error_codes, ConflictPolicy, ImportAction, Request, Response};
 use serde_json::Value;
 use tokio::io::{AsyncWrite, AsyncWriteExt};
 use tokio::sync::mpsc;
+use tracing::warn;
 
 use crate::daemon::AppState;
+use crate::history::{HistoryStore, NewHistoryEntry};
 
 struct ImportRequest {
     path: String,
@@ -35,6 +37,7 @@ pub(super) async fn handle(
     let Some(server_id) = server_id(state, request_id.clone()).await else {
         return server_id_error(request_id);
     };
+    let history = open_history(state);
 
     match import::import_path(
         &state.endpoint,
@@ -47,7 +50,18 @@ pub(super) async fn handle(
     )
     .await
     {
-        Ok(summary) => summary_response(request_id, summary),
+        Ok(summary) => {
+            if let Some(history) = &history {
+                record_entries(
+                    history,
+                    server_id,
+                    state.client_id,
+                    &request,
+                    &summary.entries,
+                );
+            }
+            summary_response(request_id, summary)
+        }
         Err(error) => import_error(request_id, error),
     }
 }
@@ -78,6 +92,7 @@ where
         .await?;
         return Ok(());
     };
+    let history = open_history(state);
 
     let (progress_tx, mut progress_rx) = mpsc::unbounded_channel();
     let endpoint = state.endpoint.clone();
@@ -104,6 +119,11 @@ where
     loop {
         tokio::select! {
             Some(event) = progress_rx.recv() => {
+                if let ImportProgressEvent::EntryFinished { entry, .. } = &event {
+                    if let Some(history) = &history {
+                        record_entry(history, server_id, state.client_id, &request, entry);
+                    }
+                }
                 if let Err(error) = write_stream_progress(writer, event).await {
                     task.abort();
                     return Err(error);
@@ -198,6 +218,82 @@ fn import_error(request_id: Option<String>, error: anyhow::Error) -> Response {
         error_codes::INTERNAL,
         format!("import failed: {error:#}"),
     )
+}
+
+fn open_history(state: &AppState) -> Option<HistoryStore> {
+    match HistoryStore::open(&state.config.data_dir) {
+        Ok(store) => Some(store),
+        Err(error) => {
+            warn!(error = %error, "open upload history failed");
+            None
+        }
+    }
+}
+
+fn record_entries(
+    history: &HistoryStore,
+    server_id: iroh::EndpointId,
+    client_id: iroh::EndpointId,
+    request: &ImportRequest,
+    entries: &[ImportEntry],
+) {
+    for entry in entries {
+        record_entry(history, server_id, client_id, request, entry);
+    }
+}
+
+fn record_entry(
+    history: &HistoryStore,
+    server_id: iroh::EndpointId,
+    client_id: iroh::EndpointId,
+    request: &ImportRequest,
+    entry: &ImportEntry,
+) {
+    let record = NewHistoryEntry {
+        server_id: server_id.to_string(),
+        client_id: client_id.to_string(),
+        local_path: entry.local_path.clone(),
+        remote_path: entry.path.clone(),
+        kind: entry.kind.clone(),
+        content_hash: entry.content_hash.clone(),
+        size_bytes: entry.size_bytes,
+        action: entry.action.map(action_name).map(str::to_string),
+        executed: entry.executed,
+        transferred: entry.transferred,
+        check_only: request.check,
+        conflict_policy: conflict_policy_name(request.conflict_policy).to_string(),
+        asset_id: entry.asset_id.clone(),
+        vfs_node_id: entry.vfs_node_id.clone(),
+        existing_content_hash: entry.existing_content_hash.clone(),
+        message: entry.message.clone(),
+    };
+    if let Err(error) = history.record(&record) {
+        warn!(
+            error = %error,
+            local_path = %entry.local_path,
+            "record upload history failed"
+        );
+    }
+}
+
+fn action_name(action: ImportAction) -> &'static str {
+    match action {
+        ImportAction::Skip => "skip",
+        ImportAction::Register => "register",
+        ImportAction::Upload => "upload",
+        ImportAction::Queued => "queued",
+        ImportAction::Create => "create",
+        ImportAction::Conflict => "conflict",
+        ImportAction::ParentMissing => "parent_missing",
+    }
+}
+
+fn conflict_policy_name(policy: ConflictPolicy) -> &'static str {
+    match policy {
+        ConflictPolicy::Error => "error",
+        ConflictPolicy::Skip => "skip",
+        ConflictPolicy::Rename => "rename",
+    }
 }
 
 async fn write_stream_progress<W>(writer: &mut W, event: ImportProgressEvent) -> anyhow::Result<()>

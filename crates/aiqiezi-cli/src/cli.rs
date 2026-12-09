@@ -7,7 +7,7 @@
 
 use std::path::PathBuf;
 
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -30,6 +30,43 @@ pub enum ImportConflictPolicy {
     Error,
     Skip,
     Rename,
+}
+
+#[derive(Debug, Args)]
+pub struct HistoryArgs {
+    /// Maximum number of entries
+    #[arg(long, default_value_t = 50)]
+    pub limit: usize,
+    /// Return entries older than this history id
+    #[arg(long)]
+    pub before: Option<i64>,
+    /// Match a substring of the local source path
+    #[arg(long)]
+    pub local_path: Option<String>,
+    /// Match a substring of the remote VFS path
+    #[arg(long)]
+    pub remote_path: Option<String>,
+    /// Match an exact content hash
+    #[arg(long)]
+    pub hash: Option<String>,
+    /// Match an action, for example queued or register
+    #[arg(long)]
+    pub action: Option<String>,
+    /// Include check-only preflight entries
+    #[arg(long)]
+    pub include_check: bool,
+    /// Only entries imported at or after this RFC 3339 time
+    #[arg(long)]
+    pub since: Option<String>,
+    /// Only entries imported at or before this RFC 3339 time
+    #[arg(long)]
+    pub until: Option<String>,
+    /// Print a human-readable table
+    #[arg(long, conflicts_with = "plain")]
+    pub human: bool,
+    /// Print tab-separated entries
+    #[arg(long, conflicts_with = "human")]
+    pub plain: bool,
 }
 
 #[derive(Debug, Subcommand)]
@@ -100,6 +137,8 @@ pub enum Command {
         #[arg(long, conflicts_with = "human")]
         plain: bool,
     },
+    /// Show local upload history
+    History(HistoryArgs),
     /// Show detailed server media and storage status
     #[command(name = "media-status")]
     MediaStatus {
@@ -347,6 +386,42 @@ mod tests {
                 plain: false,
             } if path.as_path() == std::path::Path::new("photo.jpg")
         ));
+    }
+
+    #[test]
+    fn parses_history_filters_and_modes() {
+        let cli = Cli::try_parse_from([
+            "aiqiezi",
+            "history",
+            "--limit",
+            "10",
+            "--before",
+            "42",
+            "--hash",
+            "abcd",
+            "--include-check",
+            "--since",
+            "2026-12-09T00:00:00Z",
+            "--human",
+        ])
+        .unwrap();
+        match cli.command {
+            Command::History(args) => {
+                assert_eq!(args.limit, 10);
+                assert_eq!(args.before, Some(42));
+                assert_eq!(args.hash.as_deref(), Some("abcd"));
+                assert!(args.include_check);
+                assert_eq!(args.since.as_deref(), Some("2026-12-09T00:00:00Z"));
+                assert!(args.human);
+                assert!(!args.plain);
+            }
+            other => panic!("unexpected command: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn history_human_and_plain_conflict() {
+        assert!(Cli::try_parse_from(["aiqiezi", "history", "--human", "--plain"]).is_err());
     }
 
     #[test]

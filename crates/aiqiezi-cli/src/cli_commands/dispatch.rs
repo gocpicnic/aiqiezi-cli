@@ -6,8 +6,8 @@
 */
 
 use super::{
-    backend_ping, change_password, import, login, media_status, reconnect, server_info, set_server,
-    start, status, stop, vfs_count, vfs_ls, vfs_stat, vfs_tree, whoami,
+    backend_ping, change_password, history, import, login, media_status, reconnect, server_info,
+    set_server, start, status, stop, vfs_count, vfs_ls, vfs_stat, vfs_tree, whoami,
 };
 use crate::cli::Command;
 use aiqiezi_client::ClientConfig;
@@ -50,6 +50,7 @@ pub(crate) async fn run(command: Command, config: ClientConfig, json: bool) -> a
             )
             .await
         }
+        Command::History(args) => history::run(&config, args, json).await,
         Command::MediaStatus {
             deep,
             human,

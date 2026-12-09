@@ -36,10 +36,11 @@ First CLI milestone implemented:
 - aiqiezi-server EndpointId stored in a config file;
 - server-only iroh firewall;
 - `start`, `stop`, `status`, `whoami`, `set-server`, `login`,
-  `change-password`, `server-info`, `backendping`, `import`, `media-status`,
-  `vfs-ls`, `vfs-tree`, `vfs-stat`, and `vfs-count`;
+  `change-password`, `server-info`, `backendping`, `import`, `history`,
+  `media-status`, `vfs-ls`, `vfs-tree`, `vfs-stat`, and `vfs-count`;
 - streaming import progress, conflict policies, hash-aware output, and daily
-  rolling logs.
+  rolling logs;
+- client-local upload history in `aiqiezi-client.sqlite`.
 
 The GUI is still deferred.
 
@@ -172,6 +173,10 @@ aiqiezi server-info
 aiqiezi backendping [--timeout 10] [--count 0] [--interval 1]
 aiqiezi import <path> [--remote-path <vfs-path>] [--check]
              [--on-conflict error|skip|rename] [--human|--plain] [--json]
+aiqiezi history [--limit 50] [--before ID] [--local-path TEXT]
+                [--remote-path TEXT] [--hash HASH] [--action ACTION]
+                [--include-check] [--since RFC3339] [--until RFC3339]
+                [--human|--plain] [--json]
 aiqiezi media-status [--deep] [--human] [--strict]
 aiqiezi vfs-ls [path] [--limit 200] [--cursor NAME] [--human]
 aiqiezi vfs-tree [path] [--depth 3] [--dirs-only] [--max-nodes 5000] [--human] [--ascii]
@@ -236,6 +241,17 @@ existing hash, and renamed entries include the original path. JSON entries carry
 Directories are walked in pre-order; folders are created before their files
 are queued. Re-running the same import is safe and produces mostly `skip`
 results once the server has downloaded the content.
+
+The client records each import entry in a local upload history. The history
+stores the full local source path, which stays on the client and is never sent
+to the server. It is written by the daemon as entries finish, including
+check-only entries; check-only entries are hidden by default.
+
+`aiqiezi history` reads the history newest first. JSON is the default; add
+`--human` for a table or `--plain` for tab-separated rows. Filters include
+`--local-path`, `--remote-path`, `--hash`, `--action`, `--since`, `--until`,
+and `--include-check`. `--limit` controls the page size and `--before` takes
+the last entry ID from the previous page (`next_before` in JSON).
 
 `media-status` shows the server's database, media store, download queue, and
 consistency health. JSON is the default. `--deep` scans every tagged/stored
@@ -331,6 +347,18 @@ The config file is mode `0600`. The client secret key lives under:
 Back up this key. Losing it changes the client EndpointId, and the new
 EndpointId must be enrolled on the server.
 
+Client-local upload history lives in:
+
+```text
+<AIQIEZI_DATA_DIR>/aiqiezi-client.sqlite
+```
+
+It is SQLite in WAL mode, file mode `0600`, and schema version 1. The client
+daemon writes it as import entries finish; `aiqiezi history` reads it. It is
+client state, not authoritative server metadata, and the full local source path
+is never sent to the server. Back it up together with the client key if the
+local history matters.
+
 The client blob store lives under:
 
 ```text
@@ -388,9 +416,16 @@ reads three lines: old password, new password, and confirmation.
 
 `import --json` returns the local command response envelope. Its `data` field
 contains `root`, `check`, `ok`, `entries`, and `counts`. Each entry has `path`,
-`action`, `executed`, `transferred`, optional IDs, `content_hash`,
-`existing_content_hash`, `renamed_from`, size, and message. The command exits
-nonzero when any entry is a conflict or error.
+`local_path`, `kind`, `action`, `executed`, `transferred`, optional IDs,
+`content_hash`, `existing_content_hash`, `renamed_from`, size, and message. The
+command exits nonzero when any entry is a conflict or error.
+
+`aiqiezi history --json` returns `entries` and `next_before`. Each entry has
+`id`, `imported_at`, `server_id`, `client_id`, `local_path`, `remote_path`,
+`kind`, `content_hash`, `size_bytes`, `action`, `executed`, `transferred`,
+`check_only`, `conflict_policy`, optional `asset_id`, `vfs_node_id`, and
+`existing_content_hash`, `message`, `source_created_at`, and
+`source_modified_at`.
 
 `import --plain` writes one tab-separated row per entry:
 
@@ -440,7 +475,7 @@ make version
 - `--version` prints both:
 
 ```text
-aiqiezi 0.9.0 (build 20261209090108)
+aiqiezi 0.10.0 (build 20261209090108)
 ```
 
 - The JSON `version` field is the semantic version, and `build_date` is a

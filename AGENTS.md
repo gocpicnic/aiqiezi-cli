@@ -183,6 +183,7 @@ Media property extraction and thumbnail generation belong in the planned
 - local daemon lifecycle and instance lock;
 - local socket server and command dispatcher;
 - file/directory import orchestration and summary output;
+- client-local upload history store and `history` command;
 - human-readable formatting;
 - machine-readable output;
 - exit codes;
@@ -340,6 +341,8 @@ error codes, and safety rules. Keep it in sync with CLI behavior.
   `captured_at_offset_minutes`. The server stores canonical asset times;
   VFS paths are path-only. `vfs-stat` reads asset times, not per-path times.
 - Do not create client-side VFS or metadata state. The server owns metadata.
+  The only exception is the client-local upload history described below; it
+  records local operations and is not an authoritative metadata store.
 - `media-status` is the client-facing detailed diagnostics command. It calls
   the server `server-check` JSON command and must not expose server-local media
   paths or raw download errors.
@@ -382,6 +385,19 @@ error codes, and safety rules. Keep it in sync with CLI behavior.
   depth. The wire protocol and BAO format are unchanged.
 - Import paths must be canonicalized before being sent to the daemon.
 - Reject non-UTF-8 path components instead of silently lossy-converting them.
+- The client-local upload history is SQLite at
+  `<AIQIEZI_DATA_DIR>/aiqiezi-client.sqlite`, schema version 1, WAL mode.
+  `aiqiezi-cli` owns the database; `aiqiezi-client` only supplies the local
+  source path and entry kind. The full local source path is stored only in this
+  database and in local logs/output; never send it to the server.
+- The history database is client state, not authoritative server metadata. The
+  server remains the source of truth for assets, VFS paths, and upload status.
+  `history` is a record of local import operations and may differ from the
+  server after external changes.
+- The history database file is mode `0600`; its data directory is `0700`.
+  Back it up with the client key if local history matters.
+- Upload-history failures must not fail an import or discard the import
+  summary. Log the failure and continue.
 
 ## Network recovery
 
