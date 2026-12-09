@@ -369,6 +369,12 @@ error codes, and safety rules. Keep it in sync with CLI behavior.
 - The client blob store lives under the client data directory and uses
   `ImportMode::TryReference` for imports. Keep the source file unchanged and
   the daemon running until the server finishes the queued download.
+- Use the pinned aiqiezi `iroh-blobs` fork. The client store defaults to
+  `AIQIEZI_MEDIA_SHARD_DEPTH=2`, which stores owned files under
+  `blobs/data/ab/cd/<hash>.obao4`. Set `0` for the flat layout. The value must
+  match the on-disk store; test stores may be deleted and recreated.
+- The client store layout is local and independent of the server's media-store
+  depth. The wire protocol and BAO format are unchanged.
 - Import paths must be canonicalized before being sent to the daemon.
 - Reject non-UTF-8 path components instead of silently lossy-converting them.
 

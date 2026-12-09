@@ -8,12 +8,21 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use anyhow::Context;
+use anyhow::{bail, Context};
 use iroh::EndpointId;
 use serde::{Deserialize, Serialize};
 
 const CONFIG_FILE: &str = "config/client.json";
 const KEY_FILE: &str = "key_data/secret_key.bin";
+
+/// Default number of directory levels for the client blob store.
+///
+/// The client uses the sharded layout by default. Set
+/// `AIQIEZI_MEDIA_SHARD_DEPTH=0` to use the flat layout.
+pub const DEFAULT_MEDIA_SHARD_DEPTH: u8 = 2;
+
+/// Upper bound for `AIQIEZI_MEDIA_SHARD_DEPTH`.
+pub const MAX_MEDIA_SHARD_DEPTH: u8 = 16;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 struct ClientConfigFile {
@@ -126,9 +135,31 @@ pub fn write_private_file(path: &Path, contents: &[u8]) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Parse `AIQIEZI_MEDIA_SHARD_DEPTH`.
+///
+/// Missing or empty values use [`DEFAULT_MEDIA_SHARD_DEPTH`].
+pub fn parse_media_shard_depth(value: Option<&str>) -> anyhow::Result<u8> {
+    let Some(value) = value.map(str::trim).filter(|value| !value.is_empty()) else {
+        return Ok(DEFAULT_MEDIA_SHARD_DEPTH);
+    };
+    let depth = value
+        .parse::<u8>()
+        .with_context(|| format!("invalid AIQIEZI_MEDIA_SHARD_DEPTH: {value}; expected 0..=16"))?;
+    if depth > MAX_MEDIA_SHARD_DEPTH {
+        bail!("invalid AIQIEZI_MEDIA_SHARD_DEPTH: {value}; expected 0..=16");
+    }
+    Ok(depth)
+}
+
+/// Read `AIQIEZI_MEDIA_SHARD_DEPTH` from the environment.
+pub fn media_shard_depth_from_env() -> anyhow::Result<u8> {
+    let value = std::env::var("AIQIEZI_MEDIA_SHARD_DEPTH").ok();
+    parse_media_shard_depth(value.as_deref())
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{ClientConfig, CONFIG_FILE};
+    use super::{parse_media_shard_depth, ClientConfig, CONFIG_FILE};
     use iroh::SecretKey;
 
     fn endpoint_id() -> iroh::EndpointId {
@@ -164,5 +195,17 @@ mod tests {
         std::fs::write(&path, r#"{"server_id":"not-an-endpoint-id"}"#).unwrap();
 
         assert!(ClientConfig::load(dir.path().to_path_buf(), dir.path().join("run")).is_err());
+    }
+
+    #[test]
+    fn parses_media_shard_depth() {
+        assert_eq!(parse_media_shard_depth(None).unwrap(), 2);
+        assert_eq!(parse_media_shard_depth(Some("")).unwrap(), 2);
+        assert_eq!(parse_media_shard_depth(Some("0")).unwrap(), 0);
+        assert_eq!(parse_media_shard_depth(Some("2")).unwrap(), 2);
+        assert_eq!(parse_media_shard_depth(Some("16")).unwrap(), 16);
+        assert!(parse_media_shard_depth(Some("17")).is_err());
+        assert!(parse_media_shard_depth(Some("-1")).is_err());
+        assert!(parse_media_shard_depth(Some("abc")).is_err());
     }
 }

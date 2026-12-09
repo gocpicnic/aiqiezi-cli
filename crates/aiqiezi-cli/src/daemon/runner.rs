@@ -8,7 +8,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use aiqiezi_client::config::create_private_dir;
+use aiqiezi_client::config::{create_private_dir, media_shard_depth_from_env};
 use aiqiezi_client::firewall::ClientHooks;
 use aiqiezi_client::{key, ClientConfig, EndpointId};
 use anyhow::Context;
@@ -81,7 +81,8 @@ pub async fn run(
 
     let blobs_dir = config.blobs_dir();
     create_private_dir(&blobs_dir)?;
-    let mut blobs_options = Options::new(&blobs_dir);
+    let shard_depth = media_shard_depth_from_env()?;
+    let mut blobs_options = Options::new_sharded(&blobs_dir, shard_depth);
     blobs_options.gc = Some(GcConfig {
         interval: Duration::from_secs(3600),
         add_protected: None,
@@ -93,7 +94,11 @@ pub async fn run(
     let router = Router::builder(endpoint.clone())
         .accept(iroh_blobs::ALPN, blobs_protocol)
         .spawn();
-    info!(blobs_dir = %blobs_dir.display(), "client blob store loaded");
+    info!(
+        blobs_dir = %blobs_dir.display(),
+        shard_depth,
+        "client blob store loaded"
+    );
 
     let shutdown = Shutdown::new();
     let state = Arc::new(AppState {

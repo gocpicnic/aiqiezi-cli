@@ -283,6 +283,7 @@ AIQIEZI_DATA_DIR       # default: ./data
 AIQIEZI_RUNTIME_DIR    # default: <AIQIEZI_DATA_DIR>/run
 AIQIEZI_LOG_LEVEL      # default: aiqiezi_cli=info,aiqiezi_client=info,iroh=warn
 AIQIEZI_LOG_MAX_FILES  # default: 10 daily files
+AIQIEZI_MEDIA_SHARD_DEPTH  # client blob store depth; default: 2
 ```
 
 The client writes daily rolling logs to:
@@ -320,6 +321,27 @@ The config file is mode `0600`. The client secret key lives under:
 
 Back up this key. Losing it changes the client EndpointId, and the new
 EndpointId must be enrolled on the server.
+
+The client blob store lives under:
+
+```text
+<AIQIEZI_DATA_DIR>/blobs
+```
+
+It uses the pinned aiqiezi iroh-blobs fork and defaults to sharded paths:
+
+```text
+<AIQIEZI_DATA_DIR>/blobs/data/ab/cd/<hash>.obao4
+```
+
+Set `AIQIEZI_MEDIA_SHARD_DEPTH=0` for the flat layout. The value must match the
+on-disk store. Test stores can be removed and recreated; production stores
+should be backed up before changing the depth.
+
+Imports use `ImportMode::TryReference`, so original media files stay at their
+source paths. The client store holds outboards, sizes, bitfields, tags, and
+inline small blobs. Its layout is local and independent of the server's
+`AIQIEZI_MEDIA_SHARD_DEPTH`; the wire protocol is unchanged.
 
 The local socket lives under:
 
@@ -409,7 +431,7 @@ make version
 - `--version` prints both:
 
 ```text
-aiqiezi 0.7.1 (build 20261207070717)
+aiqiezi 0.8.0 (build 20261209081117)
 ```
 
 - The JSON `version` field is the semantic version, and `build_date` is a

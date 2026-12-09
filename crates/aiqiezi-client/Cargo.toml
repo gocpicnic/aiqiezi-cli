@@ -1,6 +1,6 @@
 [package]
 name = "aiqiezi-client"
-version = "0.7.0"
+version = "0.8.0"
 edition = "2021"
 license = "AGPL-3.0"
 description = "Shared Rust client library for aiqiezi-server"
@@ -11,7 +11,8 @@ aiqiezi-proto = { git = "https://github.com/gocpicnic/aiqiezi-server", rev = "b0
 anyhow = "1"
 interprocess = { version = "2.4", features = ["tokio"] }
 iroh = "1.0"
-iroh-blobs = { version = "0.103", features = ["fs-store"] }
+# aiqiezi fork: upstream iroh-blobs 0.105.0 plus optional sharded FsStore paths.
+iroh-blobs = { git = "https://github.com/gocpicnic/iroh-blobs", rev = "e84589a0ba938c4ec041c51e7ff7ee5ac694ec91", features = ["fs-store"] }
 mime_guess = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
