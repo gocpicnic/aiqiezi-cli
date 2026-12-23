@@ -208,6 +208,8 @@ Media property extraction and thumbnail generation belong in the planned
 ## Client daemon and local socket
 
 - `aiqiezi start [<server-endpoint-id>]` runs the daemon in the foreground.
+- The daemon reads optional relay, DNS, and bind-address endpoint variables at
+  startup; see Configuration and `aiqiezi-client::endpoint`.
 - The optional EndpointId is saved only after the daemon lock is acquired, so a
   failed start cannot overwrite the configuration of a running daemon.
 - `start` without a configured EndpointId exits with instructions and does not

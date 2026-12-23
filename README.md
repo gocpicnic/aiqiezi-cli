@@ -34,6 +34,7 @@ First CLI milestone implemented:
 - cross-platform local socket;
 - persistent client key and EndpointId;
 - aiqiezi-server EndpointId stored in a config file;
+- custom relay, DNS discovery, and bind-address endpoint configuration;
 - server-only iroh firewall;
 - `start`, `stop`, `status`, `whoami`, `set-server`, `login`,
   `change-password`, `server-info`, `backendping`, `import`, `history`,

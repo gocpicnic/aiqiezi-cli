@@ -406,7 +406,10 @@ the content later; it does not mean the server has the file yet.
 - `rate_limited`: wait for the reported retry period.
 - `invalid_credentials`: verify the password with the user; do not print it.
 - aiqiezi-server connection failures: confirm the aiqiezi-server EndpointId
-  and that the client is whitelisted on aiqiezi-server.
+  and that the client is whitelisted on aiqiezi-server. When a custom relay or
+  DNS server is configured, confirm the client and server use compatible
+  `AIQIEZI_RELAY_URL`, `AIQIEZI_RELAY_TOKEN`, and `AIQIEZI_DNS_SERVER` values;
+  check the daemon log for invalid URL warnings.
 - timeouts after sleep or a network change: run `aiqiezi reconnect`; read-only
   requests also retry once after refreshing iroh network state.
 - import progress or errors: read
