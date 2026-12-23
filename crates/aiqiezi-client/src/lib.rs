@@ -9,6 +9,7 @@
 
 pub mod backend;
 pub mod config;
+pub mod endpoint;
 pub mod firewall;
 pub mod import;
 pub mod key;

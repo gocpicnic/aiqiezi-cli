@@ -309,7 +309,21 @@ AIQIEZI_RUNTIME_DIR    # default: <AIQIEZI_DATA_DIR>/run
 AIQIEZI_LOG_LEVEL      # default: aiqiezi_cli=info,aiqiezi_client=info,iroh=warn
 AIQIEZI_LOG_MAX_FILES  # default: 10 daily files
 AIQIEZI_MEDIA_SHARD_DEPTH  # client blob store depth; default: 2
+AIQIEZI_RELAY_URL      # optional custom iroh relay URL
+AIQIEZI_RELAY_TOKEN    # optional custom relay authentication token
+AIQIEZI_DNS_SERVER     # optional custom Pkarr/DNS discovery server
+AIQIEZI_BIND_ADDR      # optional local iroh UDP bind address, IP:port
 ```
+
+The endpoint variables are read when the client daemon starts. Unset values use
+the N0 default relay and Pkarr/DNS discovery, plus mDNS. A custom
+`AIQIEZI_DNS_SERVER` replaces the N0 Pkarr/DNS services while keeping mDNS;
+`AIQIEZI_BIND_ADDR` accepts `IP:port`, and port `0` lets the OS choose an
+ephemeral port. When the aiqiezi-server uses a custom relay or DNS server,
+configure the client with compatible values. Invalid relay or DNS values log a
+warning and fall back to the default; an invalid bind address fails startup.
+`AIQIEZI_RELAY_TOKEN` is secret and is redacted from debug output, errors, and
+status responses; it is not stored in `config/client.json`.
 
 The client writes daily rolling logs to:
 
@@ -475,7 +489,7 @@ make version
 - `--version` prints both:
 
 ```text
-aiqiezi 0.10.0 (build 20261209090108)
+aiqiezi 0.11.0 (build 20261209090108)
 ```
 
 - The JSON `version` field is the semantic version, and `build_date` is a

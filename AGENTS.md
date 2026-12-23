@@ -445,7 +445,26 @@ Environment variables:
 AIQIEZI_DATA_DIR       # default: ./data
 AIQIEZI_RUNTIME_DIR    # default: <AIQIEZI_DATA_DIR>/run
 AIQIEZI_LOG_LEVEL
+AIQIEZI_RELAY_URL      # optional custom iroh relay URL
+AIQIEZI_RELAY_TOKEN    # optional custom relay authentication token
+AIQIEZI_DNS_SERVER     # optional custom Pkarr/DNS discovery server
+AIQIEZI_BIND_ADDR      # optional local iroh UDP bind address, IP:port
 ```
+
+Client endpoint construction belongs in `aiqiezi-client::endpoint`, shared by
+the CLI daemon and the future GUI.
+
+- Read the four endpoint variables when the client daemon starts, not in
+  short-lived CLI commands.
+- Match server semantics: unset values use the N0 default relay and
+  Pkarr/DNS discovery plus mDNS; a custom DNS server replaces N0 Pkarr/DNS
+  while keeping mDNS; invalid relay or DNS values warn and fall back to default.
+- `AIQIEZI_BIND_ADDR` accepts `SocketAddr` (`IP:port`); port `0` is valid and
+  selects an ephemeral port. Reject invalid values at daemon startup.
+- Never log, print, or return `AIQIEZI_RELAY_TOKEN`; redact it from debug
+  output. Do not store it in `config/client.json`.
+- When the server uses a custom relay or DNS server, document and configure
+  compatible client values.
 
 The aiqiezi-server EndpointId is stored in:
 

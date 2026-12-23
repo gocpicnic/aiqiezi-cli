@@ -76,7 +76,7 @@ dependencies = [
 
 [[package]]
 name = "aiqiezi-cli"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "aiqiezi-client",
  "aiqiezi-proto",
@@ -85,7 +85,6 @@ dependencies = [
  "clap",
  "iroh",
  "iroh-blobs",
- "iroh-mdns-address-lookup",
  "rpassword",
  "rusqlite",
  "serde",
@@ -99,19 +98,21 @@ dependencies = [
 
 [[package]]
 name = "aiqiezi-client"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "aiqiezi-proto",
  "anyhow",
  "interprocess",
  "iroh",
  "iroh-blobs",
+ "iroh-mdns-address-lookup",
  "mime_guess",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
  "tracing",
+ "url",
  "walkdir",
 ]
 

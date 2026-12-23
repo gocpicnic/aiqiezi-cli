@@ -9,17 +9,16 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use aiqiezi_client::config::{create_private_dir, media_shard_depth_from_env};
+use aiqiezi_client::endpoint::{bind_endpoint, ClientEndpointConfig};
 use aiqiezi_client::firewall::ClientHooks;
 use aiqiezi_client::{key, ClientConfig, EndpointId};
 use anyhow::Context;
-use iroh::endpoint::presets;
 use iroh::protocol::Router;
 use iroh::Endpoint;
 use iroh_blobs::store::fs::options::Options;
 use iroh_blobs::store::fs::FsStore;
 use iroh_blobs::store::GcConfig;
 use iroh_blobs::BlobsProtocol;
-use iroh_mdns_address_lookup::MdnsAddressLookup;
 use tokio::sync::RwLock;
 use tracing::{info, warn};
 
@@ -65,18 +64,13 @@ pub async fn run(
     };
     info!(server_id = %server_id, "aiqiezi-server EndpointId configured");
 
+    let endpoint_config = ClientEndpointConfig::from_env()?;
     let key = key::load_or_create_key(&config)?;
     let client_id = key.public();
     let server_id = Arc::new(RwLock::new(Some(server_id)));
     let hooks = ClientHooks::new(server_id.clone());
 
-    let endpoint = Endpoint::builder(presets::N0)
-        .secret_key(key)
-        .hooks(hooks)
-        .address_lookup(MdnsAddressLookup::builder())
-        .bind()
-        .await
-        .context("bind client endpoint")?;
+    let endpoint = bind_endpoint(key, hooks, &endpoint_config).await?;
     info!("client endpoint id: {client_id}");
 
     let blobs_dir = config.blobs_dir();

@@ -102,6 +102,19 @@ aiqiezi set-server <server-endpoint-id> --json
 
 Do not edit the file manually. There is no endpoint ticket.
 
+Optional daemon endpoint deployment variables:
+
+```text
+AIQIEZI_RELAY_URL      # custom iroh relay URL
+AIQIEZI_RELAY_TOKEN    # secret custom relay token; never log it
+AIQIEZI_DNS_SERVER     # custom Pkarr/DNS discovery server
+AIQIEZI_BIND_ADDR      # local iroh UDP bind address, IP:port
+```
+
+Unset values use the default N0 relay and DNS discovery with mDNS enabled. When
+the server uses a custom relay or DNS server, configure the client with
+compatible values before starting the daemon.
+
 ## First enrollment
 
 The first login uses the aiqiezi-server bootstrap password and must be followed
